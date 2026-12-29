@@ -23,6 +23,7 @@ CLASS zcl_aib_http IMPLEMENTATION.
         DATA(invoker) = NEW zcl_aib_invoker( catalog    = NEW zcl_aib_catalog( )
                                              authorizer = NEW zcl_aib_authorizer( )
                                              factory    = NEW zcl_aib_factory( )
+                                             limiter    = NEW zcl_aib_limiter( )
                                              audit      = NEW zcl_aib_audit( )
                                              tx         = NEW zcl_aib_tx( ) ).
         DATA(adapter) = NEW zcl_aib_mcp_adapter( invoker   = invoker
