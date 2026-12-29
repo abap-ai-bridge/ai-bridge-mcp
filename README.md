@@ -1,0 +1,46 @@
+# ABAP AI Bridge: MCP Server
+
+MCP server inside the ABAP stack, without a server in between. The tools, their authorization check and the audit come from [ai-bridge-base](https://github.com/abap-ai-bridge/ai-bridge-base). Protocol version is 2026-07-28, older clients connect through `initialize` (2025-11-25, 2025-06-18).
+
+**Status:** in development towards 0.1, not for production. The code comes from the [pilot](https://github.com/abap-ai-bridge/ai-bridge-pilot), where it ran on ABAP Platform 2023. This repository itself has not been installed in a system yet.
+
+| Package | Content |
+| --- | --- |
+| `ZAIB_MCP_PROTOCOL` | protocol, knows neither HTTP classes nor tools |
+| `ZAIB_MCP_ADAPTER` | connects the protocol and the tool base |
+| `ZAIB_MCP_HTTP` | HTTP entry point `ZCL_AIB_HTTP` for ABAP Cloud |
+
+`PROTOCOL` and `ADAPTER` stay in ABAP 7.40 SP08 syntax as the foundation for a later legacy package.
+
+Open: sign-in with OAuth. Until then use the server only for tests in a development system.
+
+## Installation
+
+Use the [abapgit-installation-kit](https://github.com/brandeis-consulting/abapgit-installation-kit) from version 0.3 with `https://github.com/abap-ai-bridge/ai-bridge-mcp` as entry repository and a root package with language version *ABAP for Cloud Development*, for example `ZAIB`. The kit installs the tool base first. The objects have the same names as in [ai-bridge-pilot](https://github.com/abap-ai-bridge/ai-bridge-pilot). Uninstall the pilot first, its configuration and audit rows are lost with the tables.
+
+Then create the HTTP service by hand: in ADT, package `ZAIB_MCP_HTTP`, HTTP service `ZAIB_MCP` with handler class `ZCL_AIB_HTTP`. On-premise also press **Publish Locally**. The service has no node in `SICF`. If calls end with `403 Service cannot be reached`, enable it in transaction `UCON_HTTP_SERVICES`.
+
+The address is `https://<host>:<port>/sap/bc/http/sap/zaib_mcp/<access point>`, `demo` for the demo tool.
+
+## Conventions
+
+- Tables, authorization objects and packages start with `ZAIB_`, CDS views with `ZI_AIB_`, `ZR_AIB_` or `ZC_AIB_`, classes with `ZCL_AIB_`, interfaces with `ZIF_AIB_`, exceptions with `ZCX_AIB_`.
+- Variables, parameters and attributes have no prefixes. Everything is in English. abapGit folder logic is `FULL`.
+
+## Development
+
+Needs Node.js 24, no SAP system:
+
+```
+npm ci
+npm run lint   # package dependencies, ABAP Cloud, then the shared packages against 7.40 SP08
+npm run unit   # ABAP Unit tests, transpiled to JavaScript, with SQLite
+```
+
+GitHub Actions runs both on every push. The checks use `main` of ai-bridge-base. `AIB_BASE=<folder>` runs the unit tests against a local copy.
+
+`test/acceptance.py` checks a running system with three test users, its head describes the variables.
+
+## License
+
+Apache License 2.0

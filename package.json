@@ -1,0 +1,17 @@
+{
+  "name": "ai-bridge-mcp",
+  "private": true,
+  "description": "Checks for the ABAP AI Bridge that run without an SAP system",
+  "scripts": {
+    "layers": "node test/offstack/layers.mjs",
+    "lint": "npm run layers && abaplint && abaplint abaplint-740.json",
+    "unit": "node test/offstack/run.mjs",
+    "test": "npm run lint && npm run unit"
+  },
+  "devDependencies": {
+    "@abaplint/cli": "2.120.156",
+    "@abaplint/database-sqlite": "2.14.35",
+    "@abaplint/runtime": "2.15.6",
+    "@abaplint/transpiler-cli": "2.15.6"
+  }
+}
