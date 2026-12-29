@@ -77,6 +77,9 @@ CLASS zcl_aib_mcp_protocol DEFINITION PUBLIC FINAL CREATE PUBLIC.
       RETURNING VALUE(result) TYPE ty_response.
     METHODS server_info
       RETURNING VALUE(result) TYPE string.
+    "! Member with leading comma, initial without a text
+    METHODS instructions_member
+      RETURNING VALUE(result) TYPE string.
     METHODS origin_ok
       IMPORTING request       TYPE ty_request
       RETURNING VALUE(result) TYPE abap_bool.
@@ -252,12 +255,12 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
       version = version_legacy_old.
     ENDIF.
     result = success_response( |"protocolVersion":"{ version }","capabilities":\{"tools":\{\}\},|
-                       && |"serverInfo":{ server_info( ) }| ).
+                       && |"serverInfo":{ server_info( ) }| && instructions_member( ) ).
   ENDMETHOD.
 
   METHOD discover.
     result = success_response( |"supportedVersions":{ supported_versions_json },"capabilities":\{"tools":\{\}\},|
-                       && |"ttlMs":{ ttl_info_ms },"cacheScope":"private"| ).
+                       && |"ttlMs":{ ttl_info_ms },"cacheScope":"private"| && instructions_member( ) ).
   ENDMETHOD.
 
   METHOD tools_list.
@@ -350,6 +353,13 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
     DATA(info) = server->get_info( ).
     result = `{"name":` && zcl_aib_json=>quote( info-name )
            && `,"version":` && zcl_aib_json=>quote( info-version ) && `}`.
+  ENDMETHOD.
+
+  METHOD instructions_member.
+    DATA(instructions) = server->get_instructions( client ).
+    IF instructions IS NOT INITIAL.
+      result = `,"instructions":` && zcl_aib_json=>quote( instructions ).
+    ENDIF.
   ENDMETHOD.
 
   METHOD origin_ok.

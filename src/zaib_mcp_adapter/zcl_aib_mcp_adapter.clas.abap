@@ -25,6 +25,10 @@ CLASS zcl_aib_mcp_adapter IMPLEMENTATION.
     result-version = `0.1.0`.
   ENDMETHOD.
 
+  METHOD zif_aib_mcp_server~get_instructions.
+    result = invoker->get_instructions( context( client ) ).
+  ENDMETHOD.
+
   METHOD zif_aib_mcp_server~list_tools.
     " Unknown access point and missing authorization look the same: empty list
     MOVE-CORRESPONDING invoker->list( context( client ) ) TO result.

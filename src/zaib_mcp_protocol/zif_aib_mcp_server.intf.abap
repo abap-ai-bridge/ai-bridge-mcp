@@ -31,6 +31,10 @@ INTERFACE zif_aib_mcp_server PUBLIC.
     END OF ty_result.
   METHODS get_info
     RETURNING VALUE(result) TYPE ty_info.
+  "! Text for the model about the whole server, may be initial
+  METHODS get_instructions
+    IMPORTING client        TYPE ty_client
+    RETURNING VALUE(result) TYPE string.
   METHODS list_tools
     IMPORTING client        TYPE ty_client
     RETURNING VALUE(result) TYPE tt_tool.

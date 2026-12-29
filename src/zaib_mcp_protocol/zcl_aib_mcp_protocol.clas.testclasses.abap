@@ -2,11 +2,15 @@ CLASS ltd_server DEFINITION FOR TESTING.
   PUBLIC SECTION.
     INTERFACES zif_aib_mcp_server.
     DATA args TYPE string.
+    DATA instructions TYPE string.
     DATA client TYPE zif_aib_mcp_server=>ty_client.
 ENDCLASS.
 CLASS ltd_server IMPLEMENTATION.
   METHOD zif_aib_mcp_server~get_info.
     result = VALUE #( name = `test` version = `1` ).
+  ENDMETHOD.
+  METHOD zif_aib_mcp_server~get_instructions.
+    result = instructions.
   ENDMETHOD.
   METHOD zif_aib_mcp_server~list_tools.
     result = VALUE #( ( name = `t` description = `d` input_schema = `{"type":"object"}` read_only = abap_true ) ).
@@ -35,6 +39,7 @@ CLASS ltcl_protocol DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FI
     METHODS assert
       IMPORTING status TYPE i expected_part TYPE string DEFAULT ``.
     METHODS discover FOR TESTING.
+    METHODS instructions FOR TESTING.
     METHODS list_is_private FOR TESTING.
     METHODS call_ok FOR TESTING.
     METHODS call_tool_error FOR TESTING.
@@ -83,6 +88,15 @@ CLASS ltcl_protocol IMPLEMENTATION.
   METHOD discover.
     modern( `server/discover` ).
     assert( status = 200 expected_part = `"id":7,"result":{"resultType":"complete","supportedVersions":["2026-07-28"` ).
+  ENDMETHOD.
+  METHOD instructions.
+    modern( `server/discover` ).
+    cl_abap_unit_assert=>assert_equals( act = find( val = send( )-body sub = `instructions` ) exp = -1 ).
+    server->instructions = `Say "please"`.
+    assert( status = 200 expected_part = `"cacheScope":"private","instructions":"Say \"please\""` ).
+    CLEAR request-version.
+    body( `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}` ).
+    assert( status = 200 expected_part = `,"instructions":"Say \"please\""` ).
   ENDMETHOD.
   METHOD list_is_private.
     modern( `tools/list` ).
