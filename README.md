@@ -18,7 +18,7 @@ Open: sign-in with OAuth. Until then use the server only for tests in a developm
 
 Use the [abapgit-installation-kit](https://github.com/brandeis-consulting/abapgit-installation-kit) from version 0.3 with `https://github.com/abap-ai-bridge/ai-bridge-mcp` as entry repository and a root package with language version *ABAP for Cloud Development*, for example `ZAIB`. The kit installs the tool base first. The objects have the same names as in [ai-bridge-pilot](https://github.com/abap-ai-bridge/ai-bridge-pilot). Uninstall the pilot first, its configuration and audit rows are lost with the tables.
 
-Then create the HTTP service by hand: in ADT, package `ZAIB_MCP_HTTP`, HTTP service `ZAIB_MCP` with handler class `ZCL_AIB_HTTP`. On-premise also press **Publish Locally**. The service has no node in `SICF`. If calls end with `403 Service cannot be reached`, enable it in transaction `UCON_HTTP_SERVICES`.
+The HTTP service `ZAIB_MCP` is part of the repository. Its import into a new system is not tested yet. If it is missing after the installation, create it by hand: in ADT, package `ZAIB_MCP_HTTP`, HTTP service `ZAIB_MCP` with handler class `ZCL_AIB_HTTP`. On-premise also open the service in ADT and press **Publish Locally**. The service has no node in `SICF`. If calls end with `403 Service cannot be reached`, enable it in transaction `UCON_HTTP_SERVICES`.
 
 The address is `https://<host>:<port>/sap/bc/http/sap/zaib_mcp/<access point>`, `demo` for the demo tool.
 
@@ -27,6 +27,18 @@ If ADT generated its own handler class while creating the service, enter `ZCL_AI
 The body of a first call is in `test/first-call.json`. Send it with `Content-Type: application/json` and `MCP-Protocol-Version: 2025-11-25`.
 
 `test/mcp.http` has more calls for the VS Code extension REST Client. It reads address, user and password from `test/.env`, see `test/.env.example`. `test/authorizations.http` checks with two more users that everyone only sees what the roles allow.
+
+## Connect an MCP client
+
+If the certificate of the system is trusted and the client can send an own `Authorization` header, enter the address above directly.
+
+For test systems without a trusted certificate `test/stdio-bridge.mjs` connects a local client. It needs Node.js 24 and no packages, and reads address, user and password from `test/.env`. Example for Claude Code with user C:
+
+```
+claude mcp add abap-demo -- node <folder>/ai-bridge-mcp/test/stdio-bridge.mjs C
+```
+
+`AIB_INSECURE_TLS=1` in `test/.env` accepts any certificate, so somebody in the network could read the password. Use it only with test users in a test system. It does not affect other connections of the client.
 
 ## Conventions
 
