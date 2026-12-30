@@ -45,7 +45,10 @@ function post(message) {
       response.on("end", () => resolve({ status: response.statusCode, text: Buffer.concat(chunks).toString("utf8") }));
     });
     call.on("timeout", () => call.destroy(new Error("no answer within 60 seconds")));
-    call.on("error", reject);
+    call.on("error", (error) => {
+      const untrusted = call.socket?.authorizationError;
+      reject(untrusted ? new Error(`${error.message}. For a test system set AIB_INSECURE_TLS=1 in test/.env`) : error);
+    });
     call.end(body);
   });
 }
