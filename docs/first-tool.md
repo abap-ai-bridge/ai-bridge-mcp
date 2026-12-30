@@ -19,7 +19,7 @@ The view, the access control and the registration have run on ABAP Platform 2023
 | --- | --- |
 | Package | `ZAIB_TRAIN_##` |
 | View and access control | `ZC_AIB_OPENORDERS_##` |
-| Class | `ZCL_AIB_OPENORDERS_##` |
+| Setup class, one for all your tools | `ZCL_AIB_SETUP_##` |
 | Tool | `open_orders_##` |
 | Toolset and access point | `TRAIN_##` |
 | Role | `ZAIB_GEN_ORDERS_##` |
@@ -75,14 +75,14 @@ define role ZC_AIB_OPENORDERS_## {
 
 ## 2. Register the tool
 
-Create the class `ZCL_AIB_OPENORDERS_##`, paste this, replace `##`, activate it and run it with F9:
+The tool itself needs no class. This setup class only writes the registration, and you need it once for all your tools. Create the class `ZCL_AIB_SETUP_##`, paste this, replace `##`, activate it and run it with F9:
 
 ```abap
-CLASS zcl_aib_openorders_## DEFINITION PUBLIC FINAL CREATE PUBLIC.
+CLASS zcl_aib_setup_## DEFINITION PUBLIC FINAL CREATE PUBLIC.
   PUBLIC SECTION.
     INTERFACES if_oo_adt_classrun.
 ENDCLASS.
-CLASS zcl_aib_openorders_## IMPLEMENTATION.
+CLASS zcl_aib_setup_## IMPLEMENTATION.
   METHOD if_oo_adt_classrun~main.
     out->write( NEW zcl_aib_view_setup( )->write( VALUE #(
       access_id   = 'TRAIN_##'
@@ -106,6 +106,8 @@ ENDCLASS.
 ```
 
 The console must show `open_orders_## is registered at access point TRAIN_##.` with your number, and the authorization that other users need. After a line with `ERROR` fix the class and run it again. A broken tool stays a draft that no client sees. A tool that already belongs to another view or toolset is not overwritten.
+
+For every further tool copy the `out->write( ... )` statement in the same class and change its values. Do not create another class. Running the class again just writes all its tools again.
 
 The model chooses the tool by `description` and fills the inputs by `text`. Write both for somebody who does not know your system.
 
@@ -272,7 +274,7 @@ define role ZC_AIB_TRAVEL_## {
 }
 ```
 
-For the class take step 2 with this view, a new `tool_name` and these fields. `AgencyID` is the mandatory filter with `role = 'R'` and `is_alpha = 'X'`. The role of the user needs `/DMO/TRVL` instead of `ZAIB_DEMO`. If the tool returns no rows although the role is right, the travels are missing: run `/DMO/CL_FLIGHT_DATA_GENERATOR` with F9, but not during a training, it replaces the data for everybody.
+In your setup class from step 2 add a second `out->write( ... )` with this view, a new `tool_name` and these fields. `AgencyID` is the mandatory filter with `role = 'R'` and `is_alpha = 'X'`. The role of the user needs `/DMO/TRVL` instead of `ZAIB_DEMO`. If the tool returns no rows although the role is right, the travels are missing: run `/DMO/CL_FLIGHT_DATA_GENERATOR` with F9, but not during a training, it replaces the data for everybody.
 
 ### S/4HANA: application data
 
