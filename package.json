@@ -5,7 +5,8 @@
   "scripts": {
     "layers": "node test/offstack/layers.mjs",
     "lint": "npm run layers && abaplint && abaplint abaplint-740.json",
-    "unit": "node test/offstack/run.mjs",
+    "unit": "node --test test/offstack/run-http.test.mjs && node test/offstack/run.mjs",
+    "live": "node test/run-http.mjs test/mcp.http test/authorizations.http",
     "test": "npm run lint && npm run unit"
   },
   "devDependencies": {

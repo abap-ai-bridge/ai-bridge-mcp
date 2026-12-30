@@ -56,12 +56,16 @@ Needs Node.js 24, no SAP system:
 ```
 npm ci
 npm run lint   # package dependencies, ABAP Cloud, then the shared packages against 7.40 SP08
-npm run unit   # ABAP Unit tests, transpiled to JavaScript, with SQLite
+npm run unit   # ABAP Unit tests, transpiled to JavaScript, with SQLite, and the test of run-http.mjs
 ```
 
 GitHub Actions runs both on every push. The checks use `main` of ai-bridge-base. `AIB_BASE=<folder>` runs the unit tests against a local copy.
 
-`test/acceptance.py` checks a running system with three test users, its head describes the variables.
+### Check a running system
+
+`npm run live` sends all requests of `test/mcp.http` and `test/authorizations.http` to the system in `test/.env` and compares the answers with the `# expect` lines in these files. It only reads, and needs no `npm ci`. The three users are described in `test/authorizations.http`, requests of a user without password in `.env` are skipped. Without a trusted certificate set `AIB_INSECURE_TLS=1`, see [Connect an MCP client](#connect-an-mcp-client). Every call leaves a row in `ZAIB_AUDIT`.
+
+`test/run-http.mjs` also runs your own `.http` files, its head describes the lines it understands.
 
 ## License
 

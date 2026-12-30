@@ -9,6 +9,7 @@
 
 ### 1. What the server can do, with the instruction text of the access point
 # @no-cookie-jar
+# expect result.supportedVersions[] contains 2026-07-28
 POST {{url}}
 Authorization: Basic {{$dotenv AIB_USER_A}} {{$dotenv AIB_PASS_A}}
 Content-Type: application/json
@@ -34,6 +35,7 @@ Mcp-Method: server/discover
 
 ### 2. Tools of this user: expects demo_order_search
 # @no-cookie-jar
+# expect result.tools[].name contains demo_order_search
 POST {{url}}
 Authorization: Basic {{$dotenv AIB_USER_A}} {{$dotenv AIB_PASS_A}}
 Content-Type: application/json
@@ -59,6 +61,7 @@ Mcp-Method: tools/list
 
 ### 3. All orders of customer 17: 101 and 102 (sales organization 1000), 201 (2000), depending on your authorization
 # @no-cookie-jar
+# expect result.structuredContent.rows[].salesOrder within ["101","102","201"]
 POST {{url}}
 Authorization: Basic {{$dotenv AIB_USER_A}} {{$dotenv AIB_PASS_A}}
 Content-Type: application/json
@@ -89,6 +92,7 @@ Mcp-Name: demo_order_search
 
 ### 4. Date range December 2026: 102 and 201, never 101
 # @no-cookie-jar
+# expect result.structuredContent.rows[].salesOrder within ["102","201"]
 POST {{url}}
 Authorization: Basic {{$dotenv AIB_USER_A}} {{$dotenv AIB_PASS_A}}
 Content-Type: application/json
@@ -121,6 +125,7 @@ Mcp-Name: demo_order_search
 
 ### 5. List of orders: 101 and 201
 # @no-cookie-jar
+# expect result.structuredContent.rows[].salesOrder within ["101","201"]
 POST {{url}}
 Authorization: Basic {{$dotenv AIB_USER_A}} {{$dotenv AIB_PASS_A}}
 Content-Type: application/json
@@ -155,6 +160,7 @@ Mcp-Name: demo_order_search
 
 ### 6. Mandatory filter missing: expects isError true
 # @no-cookie-jar
+# expect result.isError = true
 POST {{url}}
 Authorization: Basic {{$dotenv AIB_USER_A}} {{$dotenv AIB_PASS_A}}
 Content-Type: application/json
@@ -183,6 +189,7 @@ Mcp-Name: demo_order_search
 
 ### 7. Unknown filter: expects isError true
 # @no-cookie-jar
+# expect result.isError = true
 POST {{url}}
 Authorization: Basic {{$dotenv AIB_USER_A}} {{$dotenv AIB_PASS_A}}
 Content-Type: application/json
@@ -214,6 +221,7 @@ Mcp-Name: demo_order_search
 
 ### 8. Older clients start with initialize
 # @no-cookie-jar
+# expect result.protocolVersion = "2025-11-25"
 POST {{url}}
 Authorization: Basic {{$dotenv AIB_USER_A}} {{$dotenv AIB_PASS_A}}
 Content-Type: application/json
@@ -229,6 +237,101 @@ Accept: application/json, text/event-stream
     "clientInfo": {
       "name": "rest-client",
       "version": "1"
+    }
+  }
+}
+
+### 9. A quote inside a value stays a value: expects no rows
+# @no-cookie-jar
+# expect result.structuredContent.rows[].salesOrder = []
+POST {{url}}
+Authorization: Basic {{$dotenv AIB_USER_A}} {{$dotenv AIB_PASS_A}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: {{version}}
+Mcp-Method: tools/call
+Mcp-Name: demo_order_search
+
+{
+  "jsonrpc": "2.0",
+  "id": 9,
+  "method": "tools/call",
+  "params": {
+    "name": "demo_order_search",
+    "arguments": {
+      "soldToParty": "1' OR '1"
+    },
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": {
+        "name": "rest-client",
+        "version": "1"
+      },
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+
+### 10. Header and body name different tools: expects HTTP 400
+# @no-cookie-jar
+# expect status = 400
+# expect error.code = -32020
+POST {{url}}
+Authorization: Basic {{$dotenv AIB_USER_A}} {{$dotenv AIB_PASS_A}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: {{version}}
+Mcp-Method: tools/call
+Mcp-Name: other_tool
+
+{
+  "jsonrpc": "2.0",
+  "id": 10,
+  "method": "tools/call",
+  "params": {
+    "name": "demo_order_search",
+    "arguments": {
+      "soldToParty": "17"
+    },
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": {
+        "name": "rest-client",
+        "version": "1"
+      },
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+
+### 11. Call from a foreign web page: expects HTTP 403
+# @no-cookie-jar
+# expect status = 403
+POST {{url}}
+Authorization: Basic {{$dotenv AIB_USER_A}} {{$dotenv AIB_PASS_A}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: {{version}}
+Mcp-Method: tools/call
+Mcp-Name: demo_order_search
+Origin: https://other.example
+
+{
+  "jsonrpc": "2.0",
+  "id": 11,
+  "method": "tools/call",
+  "params": {
+    "name": "demo_order_search",
+    "arguments": {
+      "soldToParty": "17"
+    },
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": {
+        "name": "rest-client",
+        "version": "1"
+      },
+      "io.modelcontextprotocol/clientCapabilities": {}
     }
   }
 }

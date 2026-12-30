@@ -9,6 +9,7 @@
 
 ### 1. User B, list of tools: expects no tool
 # @no-cookie-jar
+# expect result.tools[].name = []
 POST {{url}}
 Authorization: Basic {{$dotenv AIB_USER_B}} {{$dotenv AIB_PASS_B}}
 Content-Type: application/json
@@ -34,6 +35,7 @@ Mcp-Method: tools/list
 
 ### 2. User B calls the tool anyway: expects the error "Unknown tool"
 # @no-cookie-jar
+# expect error.message contains Unknown tool
 POST {{url}}
 Authorization: Basic {{$dotenv AIB_USER_B}} {{$dotenv AIB_PASS_B}}
 Content-Type: application/json
@@ -64,6 +66,7 @@ Mcp-Name: demo_order_search
 
 ### 3. User C, list of tools: expects demo_order_search
 # @no-cookie-jar
+# expect result.tools[].name contains demo_order_search
 POST {{url}}
 Authorization: Basic {{$dotenv AIB_USER_C}} {{$dotenv AIB_PASS_C}}
 Content-Type: application/json
@@ -89,6 +92,8 @@ Mcp-Method: tools/list
 
 ### 4. User C, orders of customer 17: expects only 201, never 101 or 102
 # @no-cookie-jar
+# expect result.structuredContent.rows[].salesOrder = ["201"]
+# expect result.structuredContent.rows[].netAmount within ["120000","120000.00"]
 POST {{url}}
 Authorization: Basic {{$dotenv AIB_USER_C}} {{$dotenv AIB_PASS_C}}
 Content-Type: application/json
