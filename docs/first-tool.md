@@ -39,7 +39,7 @@ In ADT create the package `ZAIB_TRAIN_##` below `ZAIB` with language version *AB
 In this package create the data definition `ZC_AIB_OPENORDERS_##`, paste this, replace `##` and activate it:
 
 ```
-@AccessControl.authorizationCheck: #CHECK
+@AccessControl.authorizationCheck: #MANDATORY
 @EndUserText.label: 'Open Orders per Customer'
 define view entity ZC_AIB_OpenOrders_##
   as select from ZC_AIB_DemoOrder
@@ -57,6 +57,8 @@ group by
   SalesOrganization,
   Currency
 ```
+
+`#MANDATORY` makes the system refuse to read the view as long as it has no access control. The maintenance app only releases tools on such views.
 
 Then create the access control `ZC_AIB_OPENORDERS_##`, paste this, replace `##` and activate it:
 
@@ -245,7 +247,7 @@ Take the example and replace the source of the view. Which sources exist depends
 An ABAP trial has no applications such as sales or finance, so `I_SalesOrder` does not exist there. It has the flight reference scenario `/DMO/` with travels, agencies and bookings. This view and access control have run on ABAP Platform 2023:
 
 ```
-@AccessControl.authorizationCheck: #CHECK
+@AccessControl.authorizationCheck: #MANDATORY
 @EndUserText.label: 'Travels per Agency'
 @Metadata.ignorePropagatedAnnotations: true
 define view entity ZC_AIB_Travel_##
