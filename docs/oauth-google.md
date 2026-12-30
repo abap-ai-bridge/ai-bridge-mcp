@@ -2,7 +2,7 @@
 
 You let the ABAP system accept an ID token from Google. A call with such a token runs as the SAP user it is mapped to, so roles and access control work as with user and password. The server needs no code for this: the logon of the ABAP system checks the token before the handler class is called.
 
-**Status, December 2026:** work in progress on ABAP Platform 2023. Confirmed there: a call with a Google ID token returns 200 and the list of tools, and a damaged token is rejected with 401 (calls 3 and 5 in step 7). **Not confirmed yet:** that the data is limited to what the mapped user may see (call 4).
+**Status, December 2026:** works on ABAP Platform 2023. A call with a Google ID token runs as the mapped user and returns only the data this user may see. A damaged token is rejected. Sign-in from an MCP client is not tested.
 
 ## What this is good for
 
@@ -98,11 +98,11 @@ Get-Clipboard | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>
 
 Send calls 3 to 5. They take the token from call 2, so send call 2 first and use the same file. After one hour repeat calls 1 and 2.
 
-| Call | Expected | Confirmed |
-| --- | --- | --- |
-| 3. List of tools | 200 with `demo_order_search` | yes |
-| 4. Orders of customer 17 | 200 with order 201 only. This shows that the authorizations of `ZAIB_C` apply, the status 200 alone does not | status 200 yes, content not yet |
-| 5. Damaged token | 401 | yes |
+| Call | Expected |
+| --- | --- |
+| 3. List of tools | 200 with `demo_order_search` |
+| 4. Orders of customer 17 | 200 with order 201 only. If 101 or 102 appear, the call does not run with the authorizations of `ZAIB_C`: check which user has the alias |
+| 5. Damaged token | 401 |
 
 ## If something fails
 

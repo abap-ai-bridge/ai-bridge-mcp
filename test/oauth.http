@@ -1,6 +1,6 @@
 # OAuth test: a Google ID token logs on directly to the ABAP HTTP service (OIDC Bearer, transaction SOIDC).
 # For the VS Code extension "REST Client" (humao.rest-client). Setup: docs/oauth-google.md.
-# Send call 2 before calls 3 to 5, only call 2 fetches the token. The content of call 4 is not confirmed in a system yet. Not part of "npm run live", because call 1 needs a sign-in in the browser.
+# Send call 2 before calls 3 to 5, only call 2 fetches the token. Not part of "npm run live", because call 1 needs a sign-in in the browser.
 # Fill in .env in this folder (Git ignores .env):
 #   AIB_GOOGLE_CLIENT=<client ID, type "TVs and Limited Input devices">
 #   AIB_GOOGLE_SECRET=<client secret of this client>
