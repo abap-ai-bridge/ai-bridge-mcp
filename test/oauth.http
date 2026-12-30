@@ -1,0 +1,139 @@
+# OAuth test: a Google ID token logs on directly to the ABAP HTTP service (OIDC Bearer, transaction SOIDC).
+# For the VS Code extension "REST Client" (humao.rest-client). Setup: docs/oauth-google.md.
+# Calls 3 to 5 are not confirmed in a system yet. Not part of "npm run live", because call 1 needs a sign-in in the browser.
+# Fill in .env in this folder (Git ignores .env):
+#   AIB_GOOGLE_CLIENT=<client ID, type "TVs and Limited Input devices">
+#   AIB_GOOGLE_SECRET=<client secret of this client>
+# The extension does not check the server certificate. Use it only for test systems.
+# Never post the token: it is a full HTTP logon as the mapped SAP user until it expires.
+
+@url = {{$dotenv AIB_URL}}
+@version = 2026-07-28
+@client = {{$dotenv AIB_GOOGLE_CLIENT}}
+
+### 0a. Baseline without logon: expects 401. Note the header WWW-Authenticate
+# @no-cookie-jar
+POST {{url}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: {{version}}
+Mcp-Method: tools/list
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/list",
+  "params": {
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": { "name": "rest-client", "version": "1" },
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+
+### 0b. Probe with a short dummy: expects 401. WWW-Authenticate with Bearer means: the node offers OIDC Bearer
+# @no-cookie-jar
+POST {{url}}
+Authorization: Bearer probe
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: {{version}}
+Mcp-Method: tools/list
+
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/list",
+  "params": {
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": { "name": "rest-client", "version": "1" },
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+
+### 1. Start the sign-in: open verification_url in the browser and enter user_code
+# @name device
+POST https://oauth2.googleapis.com/device/code
+Content-Type: application/x-www-form-urlencoded
+
+client_id={{client}}&scope=openid%20email%20profile
+
+### 2. Fetch the tokens after the sign-in; the calls below use id_token, not access_token. authorization_pending means: not signed in yet, send again
+# @name token
+POST https://oauth2.googleapis.com/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=urn:ietf:params:oauth:grant-type:device_code&client_id={{client}}&client_secret={{$dotenv AIB_GOOGLE_SECRET}}&device_code={{device.response.body.$.device_code}}
+
+### 3. Tools with the token: expects 200 and demo_order_search
+# @no-cookie-jar
+POST {{url}}
+Authorization: Bearer {{token.response.body.$.id_token}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: {{version}}
+Mcp-Method: tools/list
+
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/list",
+  "params": {
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": { "name": "rest-client", "version": "1" },
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+
+### 4. Orders of customer 17 as ZAIB_C: expects only 201, never 101 or 102
+# @no-cookie-jar
+POST {{url}}
+Authorization: Bearer {{token.response.body.$.id_token}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: {{version}}
+Mcp-Method: tools/call
+Mcp-Name: demo_order_search
+
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "method": "tools/call",
+  "params": {
+    "name": "demo_order_search",
+    "arguments": { "soldToParty": "17" },
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": { "name": "rest-client", "version": "1" },
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+
+### 5. Damaged signature: expects 401
+# @no-cookie-jar
+POST {{url}}
+Authorization: Bearer {{token.response.body.$.id_token}}x
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: {{version}}
+Mcp-Method: tools/list
+
+{
+  "jsonrpc": "2.0",
+  "id": 5,
+  "method": "tools/list",
+  "params": {
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": { "name": "rest-client", "version": "1" },
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+
