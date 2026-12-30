@@ -7,7 +7,12 @@ import { request } from "node:https";
 import { createInterface } from "node:readline";
 import { parseEnv } from "node:util";
 
-const env = parseEnv(readFileSync(new URL(".env", import.meta.url), "utf8"));
+const text = readFileSync(new URL(".env", import.meta.url), "utf8");
+if (/^AIB_URL=.*##/m.test(text)) {
+  console.error("Replace ## in AIB_URL in .env with your number");
+  process.exit(1);
+}
+const env = parseEnv(text);
 const user = (process.argv[2] ?? "A").toUpperCase();
 const { AIB_URL: url, [`AIB_USER_${user}`]: name, [`AIB_PASS_${user}`]: password } = env;
 if (!url?.startsWith("https://") || !name || !password) {

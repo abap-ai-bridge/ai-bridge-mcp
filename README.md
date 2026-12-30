@@ -42,7 +42,7 @@ claude mcp add abap-demo -- node <folder>/ai-bridge-mcp/test/stdio-bridge.mjs C
 
 ## Create your own tool
 
-[Your first own tool in under one hour](docs/first-tool.md) goes from a CDS view to a call from Claude Code.
+[Your first own tool in under one hour](docs/first-tool.md) goes from a CDS view to a call from Claude Code. Several people can work through it in the same system, for example in a training.
 
 ## Conventions
 
