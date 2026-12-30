@@ -1,0 +1,234 @@
+# First calls against the MCP server, for the VS Code extension "REST Client" (humao.rest-client).
+# Copy .env.example to .env in this folder and fill it. Git ignores .env.
+# Click "Send Request" above a request.
+# The extension does not check the server certificate. Use it only for test systems.
+# no-cookie-jar: otherwise a session cookie could outlive a change of the user in .env.
+
+@url = {{$dotenv AIB_URL}}
+@version = 2026-07-28
+
+### 1. What the server can do, with the instruction text of the access point
+# @no-cookie-jar
+POST {{url}}
+Authorization: Basic {{$dotenv AIB_USER_A}} {{$dotenv AIB_PASS_A}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: {{version}}
+Mcp-Method: server/discover
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "server/discover",
+  "params": {
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": {
+        "name": "rest-client",
+        "version": "1"
+      },
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+
+### 2. Tools of this user: expects demo_order_search
+# @no-cookie-jar
+POST {{url}}
+Authorization: Basic {{$dotenv AIB_USER_A}} {{$dotenv AIB_PASS_A}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: {{version}}
+Mcp-Method: tools/list
+
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/list",
+  "params": {
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": {
+        "name": "rest-client",
+        "version": "1"
+      },
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+
+### 3. All orders of customer 17: 101 and 102 (sales organization 1000), 201 (2000), depending on your authorization
+# @no-cookie-jar
+POST {{url}}
+Authorization: Basic {{$dotenv AIB_USER_A}} {{$dotenv AIB_PASS_A}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: {{version}}
+Mcp-Method: tools/call
+Mcp-Name: demo_order_search
+
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/call",
+  "params": {
+    "name": "demo_order_search",
+    "arguments": {
+      "soldToParty": "17"
+    },
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": {
+        "name": "rest-client",
+        "version": "1"
+      },
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+
+### 4. Date range December 2026: 102 and 201, never 101
+# @no-cookie-jar
+POST {{url}}
+Authorization: Basic {{$dotenv AIB_USER_A}} {{$dotenv AIB_PASS_A}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: {{version}}
+Mcp-Method: tools/call
+Mcp-Name: demo_order_search
+
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "method": "tools/call",
+  "params": {
+    "name": "demo_order_search",
+    "arguments": {
+      "soldToParty": "17",
+      "orderDateFrom": "2026-12-01",
+      "orderDateTo": "2026-12-31"
+    },
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": {
+        "name": "rest-client",
+        "version": "1"
+      },
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+
+### 5. List of orders: 101 and 201
+# @no-cookie-jar
+POST {{url}}
+Authorization: Basic {{$dotenv AIB_USER_A}} {{$dotenv AIB_PASS_A}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: {{version}}
+Mcp-Method: tools/call
+Mcp-Name: demo_order_search
+
+{
+  "jsonrpc": "2.0",
+  "id": 5,
+  "method": "tools/call",
+  "params": {
+    "name": "demo_order_search",
+    "arguments": {
+      "soldToParty": "17",
+      "salesOrder": [
+        "101",
+        "201"
+      ]
+    },
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": {
+        "name": "rest-client",
+        "version": "1"
+      },
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+
+### 6. Mandatory filter missing: expects isError true
+# @no-cookie-jar
+POST {{url}}
+Authorization: Basic {{$dotenv AIB_USER_A}} {{$dotenv AIB_PASS_A}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: {{version}}
+Mcp-Method: tools/call
+Mcp-Name: demo_order_search
+
+{
+  "jsonrpc": "2.0",
+  "id": 6,
+  "method": "tools/call",
+  "params": {
+    "name": "demo_order_search",
+    "arguments": {},
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": {
+        "name": "rest-client",
+        "version": "1"
+      },
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+
+### 7. Unknown filter: expects isError true
+# @no-cookie-jar
+POST {{url}}
+Authorization: Basic {{$dotenv AIB_USER_A}} {{$dotenv AIB_PASS_A}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: {{version}}
+Mcp-Method: tools/call
+Mcp-Name: demo_order_search
+
+{
+  "jsonrpc": "2.0",
+  "id": 7,
+  "method": "tools/call",
+  "params": {
+    "name": "demo_order_search",
+    "arguments": {
+      "soldToParty": "17",
+      "orderDate": "2026-12-01"
+    },
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": {
+        "name": "rest-client",
+        "version": "1"
+      },
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+
+### 8. Older clients start with initialize
+# @no-cookie-jar
+POST {{url}}
+Authorization: Basic {{$dotenv AIB_USER_A}} {{$dotenv AIB_PASS_A}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+
+{
+  "jsonrpc": "2.0",
+  "id": 8,
+  "method": "initialize",
+  "params": {
+    "protocolVersion": "2025-11-25",
+    "capabilities": {},
+    "clientInfo": {
+      "name": "rest-client",
+      "version": "1"
+    }
+  }
+}

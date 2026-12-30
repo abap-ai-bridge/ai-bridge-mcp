@@ -26,6 +26,8 @@ If ADT generated its own handler class while creating the service, enter `ZCL_AI
 
 The body of a first call is in `test/first-call.json`. Send it with `Content-Type: application/json` and `MCP-Protocol-Version: 2025-11-25`.
 
+`test/mcp.http` has more calls for the VS Code extension REST Client. It reads address, user and password from `test/.env`, see `test/.env.example`.
+
 ## Conventions
 
 - Tables, authorization objects and packages start with `ZAIB_`, CDS views with `ZI_AIB_`, `ZR_AIB_` or `ZC_AIB_`, classes with `ZCL_AIB_`, interfaces with `ZIF_AIB_`, exceptions with `ZCX_AIB_`.
