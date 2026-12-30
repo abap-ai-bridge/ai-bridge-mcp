@@ -1,5 +1,5 @@
 // Connects a local MCP client (stdio) with the ABAP system, for test systems without a trusted certificate.
-// Usage: node stdio-bridge.mjs [A|B|C]   user and address come from .env in this folder, see .env.example
+// Usage: node stdio-bridge.mjs [A|B|C|T]  user and address come from .env in this folder, see .env.example
 // With a trusted certificate a client can call the address directly and does not need this file.
 // Never prints the password. AIB_INSECURE_TLS=1 accepts any certificate, only for the calls of this process.
 import { readFileSync } from "node:fs";
@@ -8,8 +8,9 @@ import { createInterface } from "node:readline";
 import { parseEnv } from "node:util";
 
 const text = readFileSync(new URL(".env", import.meta.url), "utf8");
-if (/^AIB_URL=.*##/m.test(text)) {
-  console.error("Replace ## in AIB_URL in .env with your number");
+const placeholder = text.match(/^AIB_URL=.*?(##|<[^>\r\n]*>)/m)?.[1];
+if (placeholder) {
+  console.error(`Replace ${placeholder} in AIB_URL in .env`);
   process.exit(1);
 }
 const env = parseEnv(text);

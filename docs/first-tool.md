@@ -2,7 +2,7 @@
 
 You create a CDS view, protect it, register it as a tool and call it from Claude Code. The example adds up the open orders of a customer. It uses the demo orders of [ai-bridge-base](https://github.com/abap-ai-bridge/ai-bridge-base), so it runs in every installation.
 
-**`##` is your number.** Several people can work through this guide in the same system at the same time. Everybody gets a two-digit number, for example `07`. Replace every `##` with it, in names, sources and addresses. If you work alone, take `00`.
+**`##` is your number.** Several people can work through this guide in the same system at the same time. Everybody gets a two-digit number, for example `07`. Replace every `##` with it, in names, sources and addresses. If you work alone, take `00`. Placeholders in angle brackets such as `<SYSTEM_URL>` are different: they are the same for all participants, and you need them only in step 4.
 
 The view, the access control and the registration have run on ABAP Platform 2023 under other names. The times are estimates, nobody has measured the whole guide yet.
 
@@ -29,8 +29,8 @@ The view, the access control and the registration have run on ABAP Platform 2023
 ## Before you start
 
 - The trainer, or you yourself, has done [Preparing the system](#preparing-the-system).
-- You have a developer user in ADT, your number, and the password of the test user `ZAIB_T##`.
-- Claude Code and Node.js 24 are installed, and you have a local copy of this repository.
+- You have a developer user in ADT, your number, the system URL, the client, and the password of the test user `ZAIB_T##`.
+- [Claude Code](https://code.claude.com/docs/en/setup) and [Node.js 24](https://nodejs.org/en/download) are installed on your Windows or Linux computer. Linux distributions often come with an older Node.js.
 
 ## 1. View and access control
 
@@ -128,24 +128,90 @@ The first object lets the user reach the MCP server, the second lets the user ca
 
 ## 4. Connect Claude Code and call the tool
 
-1. In the folder `test` of your local copy, copy `.env.example` to `.env` and set these lines. Take host, port and client from the trainer:
+Claude Code runs in a terminal. A small script, the bridge, connects it with the SAP system. Commands that differ are given for Windows and for Linux, all others are the same.
 
-   ```
-   AIB_URL=https://<host>:<port>/sap/bc/http/sap/zaib_mcp/train_##?sap-client=<client>
-   AIB_USER_T=ZAIB_T##
-   AIB_PASS_T="<password>"
-   AIB_INSECURE_TLS=1
-   ```
+### Open a terminal
 
-   The last line is only for test systems without a trusted certificate, see [Connect an MCP client](../README.md#connect-an-mcp-client).
-2. In a terminal register the server:
+- **Windows:** press the Windows key, type `powershell` and press Enter. The line starts with `PS C:\Users\...>`. Do not use the old command prompt (`cmd`), some commands do not work there.
+- **Linux:** press `Ctrl+Alt+T`, or search for *Terminal* in the applications. On a server the SSH session is your terminal.
 
-   ```
-   claude mcp add abap-## -- node <folder>/ai-bridge-mcp/test/stdio-bridge.mjs T
-   ```
+Check the two programs:
 
-3. Start `claude` in the same folder. `/mcp` must show `abap-##` as connected.
-4. Ask: "Call open_orders_## for customer 17 and show me the result from the system."
+```
+claude --version
+node --version
+```
+
+Node.js must show `v24` or higher. If one of them is not found, install it, see [Before you start](#before-you-start), and open a **new** terminal.
+
+### Get the bridge
+
+This creates the folder `ai-bridge` in your home directory and loads this repository into it:
+
+```
+mkdir ~/ai-bridge
+cd ~/ai-bridge
+git clone https://github.com/abap-ai-bridge/ai-bridge-mcp
+```
+
+Without Git, download the [ZIP file](https://github.com/abap-ai-bridge/ai-bridge-mcp/archive/refs/heads/main.zip), unpack it into `ai-bridge` and rename the folder `ai-bridge-mcp-main` to `ai-bridge-mcp`.
+
+### Enter the system and the test user
+
+Copy the template and open the copy in an editor.
+
+Windows:
+
+```powershell
+Copy-Item ai-bridge-mcp/test/.env.example ai-bridge-mcp/test/.env
+notepad ai-bridge-mcp/test/.env
+```
+
+Linux:
+
+```bash
+cp ai-bridge-mcp/test/.env.example ai-bridge-mcp/test/.env
+chmod 600 ai-bridge-mcp/test/.env
+nano ai-bridge-mcp/test/.env
+```
+
+Fill these lines, leave the others as they are:
+
+```
+AIB_URL=<SYSTEM_URL>/sap/bc/http/sap/zaib_mcp/train_##?sap-client=<CLIENT>
+AIB_USER_T=ZAIB_T##
+AIB_PASS_T="<PASSWORD>"
+AIB_INSECURE_TLS=1
+```
+
+Replace `##` and the placeholders, including the angle brackets:
+
+| Placeholder | Meaning | Example |
+| --- | --- | --- |
+| `<SYSTEM_URL>` | protocol, host and port of the SAP system, without `/` at the end | `https://sap.example.com:44300` |
+| `<CLIENT>` | SAP client with three digits | `001` |
+| `<PASSWORD>` | password of `ZAIB_T##` | |
+
+`AIB_INSECURE_TLS=1` is only for test systems without a trusted certificate, see [Connect an MCP client](../README.md#connect-an-mcp-client).
+
+Save and close the editor, in `nano` with `Ctrl+O`, Enter, `Ctrl+X`.
+
+### Register the bridge and start Claude Code
+
+Stay in the folder `ai-bridge`. Both commands are the same on Windows and Linux:
+
+```
+claude mcp add abap-## -- node "$PWD/ai-bridge-mcp/test/stdio-bridge.mjs" T
+claude
+```
+
+At the first start Claude Code asks you to sign in and whether you trust the folder. The registration belongs to this folder. To come back later, open a terminal and enter `cd ~/ai-bridge`, then `claude`. `/exit` ends Claude Code.
+
+### Call the tool
+
+1. Enter `/mcp` in Claude Code. It must show `abap-##` as connected.
+2. Ask: "Call open_orders_## for customer 17 and show me the result from the system."
+3. Claude Code asks whether it may use the tool. Allow it.
 
 Expected is exactly one row: sales organization 2000, one open order, 120000.00 JPY. The customer also has an open order over 99.00 EUR in sales organization 1000. If it appears, the access control from step 1 is missing or the user has more authorizations than planned.
 
@@ -157,7 +223,10 @@ After a change to the tool, reconnect the server with `/mcp`, so that Claude Cod
 | --- | --- |
 | Error at activation, or `only ... are allowed` in the console | A `##` was not replaced |
 | `... already exists in toolset ...` | Somebody else has your number, or one `##` got a different number |
-| `Replace ## in AIB_URL` | A `##` was not replaced in `.env` |
+| `abap-##` failed in `/mcp` | Run `node ai-bridge-mcp/test/stdio-bridge.mjs T` in the folder `ai-bridge`. It names what is wrong in `.env`. If it just waits, `.env` is complete, end it with `Ctrl+C` |
+| `Replace ... in AIB_URL` | A `##` or a placeholder such as `<SYSTEM_URL>` was not replaced in `.env` |
+| `/mcp` does not know `abap-##` | Claude Code was started in another folder than the registration |
+| `claude` or `node` is not found | Not installed, or the terminal was open before the installation |
 | `Bridge: HTTP 401 ...` | User or password in `.env` is wrong, or `##` was not replaced in the user |
 | `Bridge: HTTP 403 ...` | `S_START` is missing in the role, or the service is not enabled in `UCON_HTTP_SERVICES` |
 | Connected, but no tool | Wrong number in the address, role from step 3 missing, or the class was not run with F9 |
@@ -187,7 +256,7 @@ Once for the system, by the trainer or by you if you work alone. Use a developme
 2. Give every participant a number and a developer user who may work in ADT below `ZAIB`.
 3. In `SU01` create a test user `ZAIB_T##` per participant: user type *System*, a password of its own, no roles. The password ends up in a local file, so use it nowhere else. Set an end date for the validity.
 4. The participants need `PFCG` for step 3, including the assignment of the role to their test user. If they must not have that, create the roles beforehand. The values can name a tool that does not exist yet.
-5. Hand out host, port, client, number and the password of the test user.
+5. Hand out system URL, client, number and the password of the test user.
 6. Work through the guide once with number `00`.
 
 After the training delete or lock the test users, and delete the roles and the packages `ZAIB_TRAIN_##`. The rows with `TRAIN_##` in the `ZAIB_` tables stay behind. Without their view the tools cannot be called.
