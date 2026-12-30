@@ -238,9 +238,47 @@ After a change to the tool, reconnect the server with `/mcp`, so that Claude Cod
 
 ## Your own data
 
-Take the example and replace the source of the view.
+Take the example and replace the source of the view. Which sources exist depends on the system.
 
-- **Access control:** use the authorization object of the application, for sales orders `V_VBAK_VKO`. `examples/sales-order` in ai-bridge-base shows a complete tool on `I_SalesOrder`.
+### ABAP trial: flight reference scenario
+
+An ABAP trial has no applications such as sales or finance, so `I_SalesOrder` does not exist there. It has the flight reference scenario `/DMO/` with travels, agencies and bookings. This view and access control have run on ABAP Platform 2023:
+
+```
+@AccessControl.authorizationCheck: #CHECK
+@EndUserText.label: 'Travels per Agency'
+@Metadata.ignorePropagatedAnnotations: true
+define view entity ZC_AIB_Travel_##
+  as select from /DMO/I_Travel_U
+{
+  key TravelID,
+      AgencyID,
+      _Agency.CountryCode as AgencyCountry,
+      BeginDate,
+      cast( curr_to_decfloat_amount( TotalPrice ) as abap.dec( 23, 3 ) ) as TotalPrice,
+      CurrencyCode,
+      Status
+}
+```
+
+```
+@EndUserText.label: 'Travels per Agency'
+@MappingRole: true
+define role ZC_AIB_TRAVEL_## {
+  grant select on ZC_AIB_Travel_##
+    where ( AgencyCountry ) = aspect pfcg_auth( /DMO/TRVL, /DMO/CNTRY, ACTVT = '03' );
+}
+```
+
+For the class take step 2 with this view, a new `tool_name` and these fields. `AgencyID` is the mandatory filter with `role = 'R'` and `is_alpha = 'X'`. The role of the user needs `/DMO/TRVL` instead of `ZAIB_DEMO`. If the tool returns no rows although the role is right, the travels are missing: run `/DMO/CL_FLIGHT_DATA_GENERATOR` with F9, but not during a training, it replaces the data for everybody.
+
+### S/4HANA: application data
+
+Only on S/4HANA there are views such as `I_SalesOrder` and authorization objects such as `V_VBAK_VKO`. `examples/sales-order` in ai-bridge-base is a template for such a tool. It has not run in an S/4HANA system yet, and on an ABAP trial it cannot be activated.
+
+### What to watch
+
+- **Access control:** use the authorization object of the application, not `ZAIB_DEMO`.
 - **Fields:** list only what the model needs. Everything you list leaves the system.
 - **`role`:** `R` is a mandatory filter, `O` an optional one, empty is output only. At least one field needs `R`, so nobody reads the whole table. Numbers and amounts cannot be filters.
 - **`filter_kind`:** empty for one value, `R` for a range with `<name>From` and `<name>To`, `L` for a list.
