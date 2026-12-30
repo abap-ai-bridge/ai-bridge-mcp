@@ -22,6 +22,10 @@ Then create the HTTP service by hand: in ADT, package `ZAIB_MCP_HTTP`, HTTP serv
 
 The address is `https://<host>:<port>/sap/bc/http/sap/zaib_mcp/<access point>`, `demo` for the demo tool.
 
+If ADT generated its own handler class while creating the service, enter `ZCL_AIB_HTTP` instead. The generated class is empty and answers every call with an empty body.
+
+The body of a first call is in `test/first-call.json`. Send it with `Content-Type: application/json` and `MCP-Protocol-Version: 2025-11-25`.
+
 ## Conventions
 
 - Tables, authorization objects and packages start with `ZAIB_`, CDS views with `ZI_AIB_`, `ZR_AIB_` or `ZC_AIB_`, classes with `ZCL_AIB_`, interfaces with `ZIF_AIB_`, exceptions with `ZCX_AIB_`.

@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"demo_order_search","arguments":{"soldToParty":"17","orderDateFrom":"2026-12-01","orderDateTo":"2026-12-31"}}}
