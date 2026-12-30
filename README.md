@@ -2,7 +2,7 @@
 
 MCP server inside the ABAP stack, without a server in between. The tools, their authorization check and the audit come from [ai-bridge-base](https://github.com/abap-ai-bridge/ai-bridge-base). Protocol version is 2026-07-28, older clients connect through `initialize` (2025-11-25, 2025-06-18).
 
-**Status:** in development towards 0.1, not for production. The code comes from the [pilot](https://github.com/abap-ai-bridge/ai-bridge-pilot), where it ran on ABAP Platform 2023. This repository itself has not been installed in a system yet.
+**Status:** in development towards 0.1, not for production. The code comes from the [pilot](https://github.com/abap-ai-bridge/ai-bridge-pilot), where it ran on ABAP Platform 2023. Since December 2026 this repository runs on ABAP Platform 2023 too, checked with HTTP calls but not yet with a real MCP client.
 
 | Package | Content |
 | --- | --- |
@@ -26,7 +26,7 @@ If ADT generated its own handler class while creating the service, enter `ZCL_AI
 
 The body of a first call is in `test/first-call.json`. Send it with `Content-Type: application/json` and `MCP-Protocol-Version: 2025-11-25`.
 
-`test/mcp.http` has more calls for the VS Code extension REST Client. It reads address, user and password from `test/.env`, see `test/.env.example`.
+`test/mcp.http` has more calls for the VS Code extension REST Client. It reads address, user and password from `test/.env`, see `test/.env.example`. `test/authorizations.http` checks with two more users that everyone only sees what the roles allow.
 
 ## Conventions
 

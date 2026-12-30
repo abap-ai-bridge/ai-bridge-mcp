@@ -1,0 +1,118 @@
+# Checks that every user only sees what the roles allow, for the VS Code extension "REST Client" (humao.rest-client).
+# User B may call the server but no tool. User C may read demo orders of sales organization 2000 only.
+# test/user-admin.http in the repository ai-bridge-user-admin creates both users. Set their passwords in SU01.
+# Copy .env.example to .env in this folder and fill the entries of B and C. Git ignores .env.
+# The extension does not check the server certificate. Use it only for test systems.
+
+@url = {{$dotenv AIB_URL}}
+@version = 2026-07-28
+
+### 1. User B, list of tools: expects no tool
+# @no-cookie-jar
+POST {{url}}
+Authorization: Basic {{$dotenv AIB_USER_B}} {{$dotenv AIB_PASS_B}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: {{version}}
+Mcp-Method: tools/list
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/list",
+  "params": {
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": {
+        "name": "rest-client",
+        "version": "1"
+      },
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+
+### 2. User B calls the tool anyway: expects the error "Unknown tool"
+# @no-cookie-jar
+POST {{url}}
+Authorization: Basic {{$dotenv AIB_USER_B}} {{$dotenv AIB_PASS_B}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: {{version}}
+Mcp-Method: tools/call
+Mcp-Name: demo_order_search
+
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "demo_order_search",
+    "arguments": {
+      "soldToParty": "17"
+    },
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": {
+        "name": "rest-client",
+        "version": "1"
+      },
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+
+### 3. User C, list of tools: expects demo_order_search
+# @no-cookie-jar
+POST {{url}}
+Authorization: Basic {{$dotenv AIB_USER_C}} {{$dotenv AIB_PASS_C}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: {{version}}
+Mcp-Method: tools/list
+
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/list",
+  "params": {
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": {
+        "name": "rest-client",
+        "version": "1"
+      },
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+
+### 4. User C, orders of customer 17: expects only 201, never 101 or 102
+# @no-cookie-jar
+POST {{url}}
+Authorization: Basic {{$dotenv AIB_USER_C}} {{$dotenv AIB_PASS_C}}
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: {{version}}
+Mcp-Method: tools/call
+Mcp-Name: demo_order_search
+
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "method": "tools/call",
+  "params": {
+    "name": "demo_order_search",
+    "arguments": {
+      "soldToParty": "17"
+    },
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": {
+        "name": "rest-client",
+        "version": "1"
+      },
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
