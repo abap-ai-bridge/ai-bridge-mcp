@@ -2,7 +2,7 @@
 
 You let the ABAP system accept an ID token from Google. A call with such a token runs as the SAP user it is mapped to, so roles and access control work as with user and password. The server needs no code for this: the logon of the ABAP system checks the token before the handler class is called.
 
-**Status, December 2026:** work in progress on ABAP Platform 2023. Confirmed there: a call with a Google ID token returns 200 and the list of tools (call 3 in step 7). **Not confirmed yet:** that the data is limited to what the mapped user may see (call 4), and that a damaged token is rejected (call 5).
+**Status, December 2026:** work in progress on ABAP Platform 2023. Confirmed there: a call with a Google ID token returns 200 and the list of tools, and a damaged token is rejected with 401 (calls 3 and 5 in step 7). **Not confirmed yet:** that the data is limited to what the mapped user may see (call 4).
 
 ## What this is good for
 
@@ -101,8 +101,8 @@ Send calls 3 to 5. They take the token from call 2, so send call 2 first and use
 | Call | Expected | Confirmed |
 | --- | --- | --- |
 | 3. List of tools | 200 with `demo_order_search` | yes |
-| 4. Orders of customer 17 | 200 with order 201 only. This shows that the authorizations of `ZAIB_C` apply | not yet |
-| 5. Damaged token | 401 | not yet |
+| 4. Orders of customer 17 | 200 with order 201 only. This shows that the authorizations of `ZAIB_C` apply, the status 200 alone does not | status 200 yes, content not yet |
+| 5. Damaged token | 401 | yes |
 
 ## If something fails
 
