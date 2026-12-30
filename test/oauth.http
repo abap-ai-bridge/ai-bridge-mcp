@@ -1,6 +1,6 @@
 # OAuth test: a Google ID token logs on directly to the ABAP HTTP service (OIDC Bearer, transaction SOIDC).
 # For the VS Code extension "REST Client" (humao.rest-client). Setup: docs/oauth-google.md.
-# Calls 3 to 5 are not confirmed in a system yet. Not part of "npm run live", because call 1 needs a sign-in in the browser.
+# Send call 2 before calls 3 to 5, only call 2 fetches the token. Calls 4 and 5 are not confirmed in a system yet. Not part of "npm run live", because call 1 needs a sign-in in the browser.
 # Fill in .env in this folder (Git ignores .env):
 #   AIB_GOOGLE_CLIENT=<client ID, type "TVs and Limited Input devices">
 #   AIB_GOOGLE_SECRET=<client secret of this client>
@@ -11,7 +11,7 @@
 @version = 2026-07-28
 @client = {{$dotenv AIB_GOOGLE_CLIENT}}
 
-### 0a. Baseline without logon: expects 401. Note the header WWW-Authenticate
+### 0a. Baseline without logon: expects 401
 # @no-cookie-jar
 POST {{url}}
 Content-Type: application/json
@@ -32,7 +32,7 @@ Mcp-Method: tools/list
   }
 }
 
-### 0b. Probe with a short dummy: expects 401. WWW-Authenticate with Bearer means: the node offers OIDC Bearer
+### 0b. Probe with a short dummy: expects 401. WWW-Authenticate can say Basic although the token logon works
 # @no-cookie-jar
 POST {{url}}
 Authorization: Bearer probe
@@ -68,7 +68,7 @@ Content-Type: application/x-www-form-urlencoded
 
 grant_type=urn:ietf:params:oauth:grant-type:device_code&client_id={{client}}&client_secret={{$dotenv AIB_GOOGLE_SECRET}}&device_code={{device.response.body.$.device_code}}
 
-### 3. Tools with the token: expects 200 and demo_order_search
+### 3. Tools with the token of call 2: expects 200 and demo_order_search
 # @no-cookie-jar
 POST {{url}}
 Authorization: Bearer {{token.response.body.$.id_token}}

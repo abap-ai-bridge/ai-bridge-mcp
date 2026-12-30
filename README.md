@@ -12,7 +12,7 @@ MCP server inside the ABAP stack, without a server in between. The tools, their 
 
 `PROTOCOL` and `ADAPTER` stay in ABAP 7.40 SP08 syntax as the foundation for a later legacy package.
 
-Open: sign-in with OAuth. The setup with Google is described in [Sign in with Google](docs/oauth-google.md), calls with a token are not confirmed yet. Until then use the server only for tests in a development system.
+Open: sign-in with OAuth. The setup with Google is described in [Sign in with Google](docs/oauth-google.md), a first call with a token works, the check of the authorizations with it is still open. Until then use the server only for tests in a development system.
 
 ## Installation
 

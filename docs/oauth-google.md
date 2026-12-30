@@ -2,7 +2,7 @@
 
 You let the ABAP system accept an ID token from Google. A call with such a token runs as the SAP user it is mapped to, so roles and access control work as with user and password. The server needs no code for this: the logon of the ABAP system checks the token before the handler class is called.
 
-**Status, December 2026:** work in progress on ABAP Platform 2023. Confirmed there: transaction `SOIDC` opens, the claim `sub` can be selected and the import of the metadata from Google works. **Not confirmed yet:** import of the keys, mapping of `sub` to the alias, and calls with a token (steps 5 to 7).
+**Status, December 2026:** work in progress on ABAP Platform 2023. Confirmed there: a call with a Google ID token returns 200 and the list of tools (call 3 in step 7). **Not confirmed yet:** that the data is limited to what the mapped user may see (call 4), and that a damaged token is rejected (call 5).
 
 ## What this is good for
 
@@ -25,7 +25,7 @@ The names of SAP fields and buttons below are translated from a German system. T
 
 ## 1. Check the starting point
 
-Open `test/oauth.http` and send calls 0a and 0b. Both must return 401. If the header `WWW-Authenticate` of 0b contains `Bearer`, the service offers the token logon. If it only contains `Basic`, continue anyway and look at it again if step 7 fails.
+Open `test/oauth.http` and send calls 0a and 0b. Both must return 401. The header `WWW-Authenticate` does not tell you whether the token logon is available: on our system it said `Basic`, and the logon with a token worked later all the same.
 
 ## 2. Create the client at Google
 
@@ -69,36 +69,47 @@ Only ever enter your own client ID. The issuer is the same for all Google accoun
 
 ## 5. Import the keys
 
-Import the keys in `SOIDC` from the JWKS download URL. *Not confirmed yet.*
+Import the keys in `SOIDC` from the JWKS download URL. SAP checks the signature of every token with them.
 
 ## 6. Map your Google account to the SAP user
 
+`sub` ("subject") is the fixed number of your Google account, a long row of digits. It is part of every ID token. You enter the same number as alias of the SAP user. That is how SAP knows that a token with this number means `ZAIB_C`.
+
+**Get the token**
+
 1. Send call 1 in `test/oauth.http`. Open `verification_url` from the answer in the browser, enter `user_code` and sign in.
-2. Send call 2. `authorization_pending` means that you have not signed in yet, send it again.
-3. Copy the value of `id_token` and decode it on your own computer, never on a website. In PowerShell:
+2. Send call 2. **Only this call fetches the token**, call 1 just starts the sign-in. `authorization_pending` means that you have not signed in yet, send it again.
+
+**Read `sub` from the token**
+
+3. In the answer of call 2 copy the value of `id_token`. It starts with `eyJ`, leave out the quotation marks. Decode it on your own computer, never on a website. In PowerShell:
 
 ```powershell
 Get-Clipboard | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(Buffer.from(s.trim().split('.')[1],'base64url').toString()))"
 ```
 
-4. `iss` must be `https://accounts.google.com` and `aud` your client ID. In `SU01` enter the value of `sub` as alias of `ZAIB_C`. *Not confirmed yet.*
+4. `iss` must be `https://accounts.google.com` and `aud` your client ID. Note the digits after `"sub":`, without quotation marks.
+
+**Enter it in SAP**
+
+5. In `SU01` open `ZAIB_C` in change mode. Enter the digits in the field *Alias* on the tab *Logon Data* and save. We have not checked these two names on the screen, they can differ.
 
 ## 7. Call the server with the token
 
-Send calls 3 to 5. They take the token from call 2, so send them from the same file. After one hour repeat calls 1 and 2. *Not confirmed yet.*
+Send calls 3 to 5. They take the token from call 2, so send call 2 first and use the same file. After one hour repeat calls 1 and 2.
 
-| Call | Expected |
-| --- | --- |
-| 3. List of tools | 200 with `demo_order_search` |
-| 4. Orders of customer 17 | 200 with order 201 only |
-| 5. Damaged token | 401 |
+| Call | Expected | Confirmed |
+| --- | --- | --- |
+| 3. List of tools | 200 with `demo_order_search` | yes |
+| 4. Orders of customer 17 | 200 with order 201 only. This shows that the authorizations of `ZAIB_C` apply | not yet |
+| 5. Damaged token | 401 | not yet |
 
 ## If something fails
 
 | Symptom | Cause |
 | --- | --- |
 | `SSSLERR_PEER_CERT_UNTRUSTED` during an import | A certificate is missing or in the wrong folder of `STRUST`, see below |
-| 401 in call 3 | Issuer, client ID, keys or user mapping do not match, or the token has expired |
+| 401 in call 3, also with `www-authenticate: Basic` and an HTML page | Check in this order: call 2 was sent and the token is less than one hour old, the alias in `SU01` is the value of `sub`, then user mapping, issuer, client ID and keys in `SOIDC` |
 | 403 in call 3 | SAP knows the user, but a role is missing |
 
 For `SSSLERR_PEER_CERT_UNTRUSTED` repeat the import and look at the trace in `SMICM`:
