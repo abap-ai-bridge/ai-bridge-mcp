@@ -71,9 +71,10 @@ async function forward(line) {
     if (!answer?.jsonrpc) answer = undefined;
     if (!answer && message.id !== undefined) throw new Error(`HTTP ${status} without an MCP answer`);
   } catch (error) {
-    console.error(`${message.method ?? "message"}: ${error.message}`);
+    const reason = error.message || error.code; // a refused connection has no message
+    console.error(`${message.method ?? "message"}: ${reason}`);
     if (message.id === undefined) return;
-    answer = { jsonrpc: "2.0", id: message.id, error: { code: -32603, message: `Bridge: ${error.message}` } };
+    answer = { jsonrpc: "2.0", id: message.id, error: { code: -32603, message: `Bridge: ${reason}` } };
   }
   if (message.id === undefined) return; // notifications have no answer
   if (message.method === "initialize") negotiated = answer.result?.protocolVersion;
