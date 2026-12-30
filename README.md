@@ -2,7 +2,7 @@
 
 MCP server inside the ABAP stack, without a server in between. The tools, their authorization check and the audit come from [ai-bridge-base](https://github.com/abap-ai-bridge/ai-bridge-base). Protocol version is 2026-07-28, older clients connect through `initialize` (2025-11-25, 2025-06-18).
 
-**Status:** in development towards 0.1, not for production. The code comes from the [pilot](https://github.com/abap-ai-bridge/ai-bridge-pilot), where it ran on ABAP Platform 2023. Since December 2026 this repository runs on ABAP Platform 2023 too, checked with HTTP calls but not yet with a real MCP client.
+**Status:** in development towards 0.1, not for production. The code comes from the [pilot](https://github.com/abap-ai-bridge/ai-bridge-pilot), where it ran on ABAP Platform 2023. Since December 2026 this repository runs on ABAP Platform 2023 too, checked with HTTP calls and with Claude Code through `test/stdio-bridge.mjs`. A direct HTTPS connection of a client is not tested yet.
 
 | Package | Content |
 | --- | --- |
@@ -39,6 +39,10 @@ claude mcp add abap-demo -- node <folder>/ai-bridge-mcp/test/stdio-bridge.mjs C
 ```
 
 `AIB_INSECURE_TLS=1` in `test/.env` accepts any certificate, so somebody in the network could read the password. Use it only with test users in a test system. It does not affect other connections of the client.
+
+## Create your own tool
+
+[Your first own tool in under one hour](docs/first-tool.md) goes from a CDS view to a call from Claude Code.
 
 ## Conventions
 
