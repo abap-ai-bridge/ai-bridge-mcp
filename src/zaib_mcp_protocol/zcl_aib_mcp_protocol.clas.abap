@@ -279,6 +279,11 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
       ENDIF.
       IF tool-read_only = abap_true.
         tool_json = tool_json && `,"annotations":{"readOnlyHint":true}`.
+      ELSEIF tool-destructive = abap_true.
+        tool_json = tool_json && `,"annotations":{"readOnlyHint":false,"destructiveHint":true}`.
+      ELSE.
+        " Without the hint a client has to assume the worst
+        tool_json = tool_json && `,"annotations":{"readOnlyHint":false,"destructiveHint":false}`.
       ENDIF.
       tool_json = tool_json && `}`.
       APPEND tool_json TO parts.

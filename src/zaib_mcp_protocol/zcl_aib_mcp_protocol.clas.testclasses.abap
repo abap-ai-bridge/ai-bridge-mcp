@@ -3,6 +3,8 @@ CLASS ltd_server DEFINITION FOR TESTING.
     INTERFACES zif_aib_mcp_server.
     DATA args TYPE string.
     DATA instructions TYPE string.
+    DATA read_only TYPE abap_bool VALUE abap_true.
+    DATA destructive TYPE abap_bool.
     DATA client TYPE zif_aib_mcp_server=>ty_client.
 ENDCLASS.
 CLASS ltd_server IMPLEMENTATION.
@@ -13,7 +15,8 @@ CLASS ltd_server IMPLEMENTATION.
     result = instructions.
   ENDMETHOD.
   METHOD zif_aib_mcp_server~list_tools.
-    result = VALUE #( ( name = `t` description = `d` input_schema = `{"type":"object"}` read_only = abap_true ) ).
+    result = VALUE #( ( name = `t` description = `d` input_schema = `{"type":"object"}`
+                        read_only = read_only destructive = destructive ) ).
   ENDMETHOD.
   METHOD zif_aib_mcp_server~call_tool.
     args = args_json.
@@ -41,6 +44,7 @@ CLASS ltcl_protocol DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FI
     METHODS discover FOR TESTING.
     METHODS instructions FOR TESTING.
     METHODS list_is_private FOR TESTING.
+    METHODS annotations FOR TESTING.
     METHODS call_ok FOR TESTING.
     METHODS call_tool_error FOR TESTING.
     METHODS call_unknown FOR TESTING.
@@ -102,6 +106,14 @@ CLASS ltcl_protocol IMPLEMENTATION.
     modern( `tools/list` ).
     assert( status = 200 expected_part = `"cacheScope":"private"` ).
     assert( status = 200 expected_part = `{"name":"t","description":"d","inputSchema":{"type":"object"}` ).
+  ENDMETHOD.
+  METHOD annotations.
+    modern( `tools/list` ).
+    assert( status = 200 expected_part = `"annotations":{"readOnlyHint":true}` ).
+    server->read_only = abap_false.
+    assert( status = 200 expected_part = `"annotations":{"readOnlyHint":false,"destructiveHint":false}` ).
+    server->destructive = abap_true.
+    assert( status = 200 expected_part = `"annotations":{"readOnlyHint":false,"destructiveHint":true}` ).
   ENDMETHOD.
   METHOD call_ok.
     modern( rpc_method = `tools/call` params = `"name":"t","arguments":{"a":"ü"},` ).
