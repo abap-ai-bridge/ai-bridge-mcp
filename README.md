@@ -2,7 +2,7 @@
 
 MCP server inside the ABAP stack, without a server in between. The tools, their authorization check and the audit come from [ai-bridge-base](https://github.com/abap-ai-bridge/ai-bridge-base). Protocol version is 2026-07-28, older clients connect through `initialize` (2025-11-25, 2025-06-18).
 
-**Status:** in development towards 0.1, not for production. The code comes from the [pilot](https://github.com/abap-ai-bridge/ai-bridge-pilot), where it ran on ABAP Platform 2023. Since December 2026 this repository runs on ABAP Platform 2023 too, checked with HTTP calls and with Claude Code through `test/stdio-bridge.mjs`. A direct HTTPS connection of a client is not tested yet.
+**Status:** in development towards 0.1, not for production. The code comes from the [pilot](https://github.com/abap-ai-bridge/ai-bridge-pilot), where it ran on ABAP Platform 2023. Since December 2026 this repository runs on ABAP Platform 2023 too, checked with HTTP calls and with Claude Code through `test/stdio-bridge.mjs`. Three users with different roles each saw only the tools and data their roles allow. A direct HTTPS connection of a client is not tested yet. All repositories and what comes next: [overview](https://github.com/abap-ai-bridge/ai-bridge-base#repositories).
 
 | Package | Content |
 | --- | --- |
