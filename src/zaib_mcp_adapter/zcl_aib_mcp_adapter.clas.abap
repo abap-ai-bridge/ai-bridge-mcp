@@ -87,6 +87,9 @@ CLASS zcl_aib_mcp_adapter IMPLEMENTATION.
         result-kind = zif_aib_mcp_server=>result_kind-ok.
       WHEN zif_aib_invoker=>status-question.
         result-kind = zif_aib_mcp_server=>result_kind-question.
+        IF outcome-is_in_sap = abap_true.
+          result-kind = zif_aib_mcp_server=>result_kind-approval.
+        ENDIF.
       WHEN zif_aib_invoker=>status-unavail.
         result-kind = zif_aib_mcp_server=>result_kind-unknown.
       WHEN OTHERS.

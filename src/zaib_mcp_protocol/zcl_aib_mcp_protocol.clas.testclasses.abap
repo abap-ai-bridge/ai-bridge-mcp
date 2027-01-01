@@ -37,6 +37,7 @@ CLASS ltd_server IMPLEMENTATION.
     result = SWITCH #( name
       WHEN `t` THEN VALUE #( kind = zif_aib_mcp_server=>result_kind-ok json = `{"n":1}` )
       WHEN `q` THEN VALUE #( kind = zif_aib_mcp_server=>result_kind-question text = `Delete "4711"?` question_id = `Q1` )
+      WHEN `a` THEN VALUE #( kind = zif_aib_mcp_server=>result_kind-approval text = `Delete "4711"?` question_id = `Q1` )
       WHEN `e` THEN VALUE #( kind = zif_aib_mcp_server=>result_kind-error text = `broken` )
       ELSE VALUE #( kind = zif_aib_mcp_server=>result_kind-unknown ) ).
   ENDMETHOD.
@@ -70,6 +71,8 @@ CLASS ltcl_protocol DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FI
     METHODS question FOR TESTING.
     METHODS answer FOR TESTING.
     METHODS who_can_ask FOR TESTING.
+    METHODS approval_by_link FOR TESTING.
+    METHODS approval_as_text FOR TESTING.
     METHODS call_unknown FOR TESTING.
     METHODS call_bad_arguments FOR TESTING.
     METHODS header_missing FOR TESTING.
@@ -111,6 +114,29 @@ CLASS ltcl_protocol IMPLEMENTATION.
     IF expected_part IS NOT INITIAL AND find( val = response-body sub = expected_part ) < 0.
       cl_abap_unit_assert=>fail( |{ expected_part } missing in { response-body }| ).
     ENDIF.
+  ENDMETHOD.
+  METHOD approval_by_link.
+    request-mcp_name = `a`.
+    request-path = `/sap/zaib_mcp/demo`.
+    modern( rpc_method = `tools/call` params = `"name":"a",` capabilities = `{"elicitation":{"url":{}}}` ).
+    assert( status = 200 expected_part = `"resultType":"input_required","inputRequests":{"confirm":`
+         && `{"method":"elicitation/create","params":{"mode":"url",`
+         && `"message":"Delete \"4711\"?","url":"https://sap.example:443/sap/zaib_mcp/demo/approve/Q1"}}},`
+         && `"requestState":"Q1"` ).
+    " The page was opened, but not answered yet
+    modern( rpc_method = `tools/call` capabilities = `{"elicitation":{"url":{}}}`
+            params = `"name":"a","requestState":"Q1","inputResponses":{"confirm":{"action":"accept"}},` ).
+    assert( status = 200 expected_part = `Nothing was changed yet` ).
+    cl_abap_unit_assert=>assert_equals( act = server->answer-action exp = `accept` ).
+  ENDMETHOD.
+  METHOD approval_as_text.
+    request-mcp_name = `a`.
+    request-path = `/sap/zaib_mcp/demo`.
+    modern( rpc_method = `tools/call` params = `"name":"a",` capabilities = `{"elicitation":{}}` ).
+    assert( status = 200 expected_part = `link: https://sap.example:443/sap/zaib_mcp/demo/approve/Q1 When` ).
+    assert( status = 200 expected_part = `"isError":true` ).
+    CLEAR request-path.
+    assert( status = 200 expected_part = `does not offer the page` ).
   ENDMETHOD.
   METHOD discover.
     modern( `server/discover` ).

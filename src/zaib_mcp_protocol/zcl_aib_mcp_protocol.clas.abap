@@ -8,6 +8,7 @@ CLASS zcl_aib_mcp_protocol DEFINITION PUBLIC FINAL CREATE PUBLIC.
         http_method  TYPE string,
         origin       TYPE string,
         host         TYPE string,
+        path         TYPE string, " of this server on the host, such as /sap/bc/http/sap/zaib_mcp/demo
         content_type TYPE string,
         version      TYPE string, " MCP-Protocol-Version
         mcp_method   TYPE string, " Mcp-Method
@@ -50,6 +51,8 @@ CLASS zcl_aib_mcp_protocol DEFINITION PUBLIC FINAL CREATE PUBLIC.
     DATA is_modern TYPE abap_bool.
     DATA params_id TYPE i.
     DATA client TYPE zif_aib_mcp_server=>ty_client.
+    DATA can_open_links TYPE abap_bool.
+    DATA address TYPE string.
 
     METHODS dispatch
       IMPORTING request       TYPE ty_request
@@ -98,12 +101,21 @@ CLASS zcl_aib_mcp_protocol DEFINITION PUBLIC FINAL CREATE PUBLIC.
     METHODS can_ask
       IMPORTING meta_id       TYPE i
       RETURNING VALUE(result) TYPE abap_bool.
+    "! Clients that open a link for the person announce it
+    METHODS can_open
+      IMPORTING meta_id       TYPE i
+      RETURNING VALUE(result) TYPE abap_bool.
     "! The answer of the person, if this call repeats an earlier one
     METHODS read_answer
       RETURNING VALUE(result) TYPE zif_aib_mcp_server=>ty_answer.
     "! The form has no fields, the person only agrees or not
     METHODS question_response
       IMPORTING question      TYPE zif_aib_mcp_server=>ty_result
+      RETURNING VALUE(result) TYPE ty_response.
+    "! The person answers on a page. Until then the call can be repeated, every client can do that.
+    METHODS approval_response
+      IMPORTING approval      TYPE zif_aib_mcp_server=>ty_result
+                answer        TYPE zif_aib_mcp_server=>ty_answer
       RETURNING VALUE(result) TYPE ty_response.
     METHODS success_response
       IMPORTING members       TYPE string
@@ -131,7 +143,10 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
 
   METHOD handle.
     DATA json_error TYPE REF TO zcx_aib_json.
-    CLEAR: json, request_id, is_modern, params_id, client.
+    CLEAR: json, request_id, is_modern, params_id, client, can_open_links, address.
+    IF request-host IS NOT INITIAL AND request-path IS NOT INITIAL.
+      address = |https://{ request-host }{ request-path }|.
+    ENDIF.
 
     IF origin_ok( request ) = abap_false.
       result-status = 403.
@@ -219,6 +234,7 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
 
     IF is_modern = abap_true.
       client-can_ask = can_ask( meta_node-id ). " the minimum for old clients has no questions
+      can_open_links = can_open( meta_node-id ).
     ENDIF.
 
     CASE rpc_method.
@@ -386,6 +402,7 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
     DATA name_node TYPE zcl_aib_json=>ty_node.
     DATA args_node TYPE zcl_aib_json=>ty_node.
     DATA tool_result TYPE zif_aib_mcp_server=>ty_result.
+    DATA answer TYPE zif_aib_mcp_server=>ty_answer.
     DATA args_json TYPE string.
     IF params_id <> 0.
       name_node = json->child( parent_id = params_id name = `name` ).
@@ -405,16 +422,19 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
     ELSE.
       args_json = json->to_json( args_node-id ).
     ENDIF.
+    answer = read_answer( ).
     tool_result = server->call_tool( client    = client
                                      name      = name_node-value
                                      args_json = args_json
-                                     answer    = read_answer( ) ).
+                                     answer    = answer ).
     CASE tool_result-kind.
       WHEN zif_aib_mcp_server=>result_kind-ok.
         result = success_response( `"content":[{"type":"text","text":` && zcl_aib_json=>quote( tool_result-json )
                            && `}],"structuredContent":` && tool_result-json && `,"isError":false` ).
       WHEN zif_aib_mcp_server=>result_kind-question.
         result = question_response( tool_result ).
+      WHEN zif_aib_mcp_server=>result_kind-approval.
+        result = approval_response( approval = tool_result answer = answer ).
       WHEN zif_aib_mcp_server=>result_kind-unknown.
         result = error_response( status = 200 code = error_code-params
                                  message = `Unknown tool: ` && name_node-value ).
@@ -539,10 +559,21 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
                  OR json->child( parent_id = node-id name = `url` )-id = 0 ).
   ENDMETHOD.
 
+  METHOD can_open.
+    DATA node TYPE zcl_aib_json=>ty_node.
+    node = json->child( parent_id = meta_id name = meta_prefix && `clientCapabilities` ).
+    IF node-kind = zcl_aib_json=>node_kind-object.
+      node = json->child( parent_id = node-id name = `elicitation` ).
+    ENDIF.
+    IF node-kind = zcl_aib_json=>node_kind-object.
+      result = boolc( json->child( parent_id = node-id name = `url` )-id <> 0 ).
+    ENDIF.
+  ENDMETHOD.
+
   METHOD read_answer.
     DATA state_node TYPE zcl_aib_json=>ty_node.
     DATA node TYPE zcl_aib_json=>ty_node.
-    IF client-can_ask = abap_false.
+    IF client-can_ask = abap_false AND can_open_links = abap_false.
       RETURN.
     ENDIF.
     state_node = json->child( parent_id = params_id name = `requestState` ).
@@ -565,6 +596,29 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
                  && zcl_aib_json=>quote( question-text )
                  && `,"requestedSchema":{"type":"object","properties":{}}}}},"requestState":`
                  && zcl_aib_json=>quote( question-question_id ) ).
+  ENDMETHOD.
+
+  METHOD approval_response.
+    DATA url TYPE string.
+    DATA text TYPE string.
+    IF address IS INITIAL.
+      text = `Nothing was changed. A person must approve this in SAP, but the HTTP service does not offer the page for it.`.
+    ELSE.
+      url = |{ address }/{ zif_aib_mcp_server=>approval_segment }/{ approval-question_id }|.
+      " ACCEPT only says that the person has opened the page. If they have not answered yet, another link would be a loop.
+      IF can_open_links = abap_true AND answer-action <> `accept`.
+        result = success_response(
+          result_type = `input_required`
+          members     = |"inputRequests":\{"{ question_key }":\{"method":"elicitation/create","params":\{"mode":"url","message":|
+                     && zcl_aib_json=>quote( approval-text ) && `,"url":` && zcl_aib_json=>quote( url )
+                     && `}}},"requestState":` && zcl_aib_json=>quote( approval-question_id ) ).
+        RETURN.
+      ENDIF.
+      text = |Nothing was changed yet, the person must approve it in SAP first. Show them this link: { url } |
+          && |When they say that they have approved it, call the tool again with exactly the same input. |
+          && |It is about: { approval-text }|.
+    ENDIF.
+    result = success_response( `"content":[{"type":"text","text":` && zcl_aib_json=>quote( text ) && `}],"isError":true` ).
   ENDMETHOD.
 
   METHOD success_response.

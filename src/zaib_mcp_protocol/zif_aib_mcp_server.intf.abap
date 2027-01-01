@@ -6,7 +6,10 @@ INTERFACE zif_aib_mcp_server PUBLIC.
       error   TYPE c LENGTH 1 VALUE 'E', " tool error, returned to the model as isError
       unknown TYPE c LENGTH 1 VALUE 'U', " tool does not exist for this user
       question TYPE c LENGTH 1 VALUE 'Q', " nothing happened yet, a person must answer TEXT first
+      approval TYPE c LENGTH 1 VALUE 'A', " the same, but the person answers on a page of this system
     END OF result_kind.
+  "! The page for an approval: <address of the server>/approve/<QUESTION_ID>
+  CONSTANTS approval_segment TYPE string VALUE `approve`.
   TYPES:
     BEGIN OF ty_info,
       name    TYPE string,
@@ -32,8 +35,8 @@ INTERFACE zif_aib_mcp_server PUBLIC.
     BEGIN OF ty_result,
       kind TYPE c LENGTH 1,
       json TYPE string, " if ok: JSON object
-      text TYPE string, " if error or question
-      question_id TYPE string, " if question, comes back with the answer
+      text TYPE string, " if error, question or approval
+      question_id TYPE string, " if question or approval, comes back with the answer
     END OF ty_result,
     BEGIN OF ty_answer,
       question_id TYPE string,
