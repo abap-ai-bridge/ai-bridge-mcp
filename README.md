@@ -9,13 +9,13 @@ MCP server inside the ABAP stack, without a server in between. The tools, their 
 | `ZAIB_MCP_PROTOCOL` | protocol, knows neither HTTP classes nor tools |
 | `ZAIB_MCP_ADAPTER` | connects the protocol and the tool base |
 
-Both stay in ABAP 7.40 SP08 syntax, so that older releases can use them later. The HTTP entry point depends on the release: for S/4HANA 2023 and ABAP Cloud it is in [ai-bridge-fiori](https://github.com/abap-ai-bridge/ai-bridge-fiori#http-entry-point), one for older releases does not exist yet.
+Both stay in ABAP 7.40 SP08 syntax, so that older releases can use them later. The HTTP entry point depends on the release: for S/4HANA 2023 and ABAP Cloud it is in [ai-bridge-fiori](https://github.com/abap-ai-bridge/ai-bridge-fiori#http-entry-point), one for older releases from 7.50 on is in [ai-bridge-legacy](https://github.com/abap-ai-bridge/ai-bridge-legacy#http-entry-point) and has never run on such a system yet.
 
 HTTP calls with a Google ID token work, see [Sign in with Google](docs/oauth-google.md). Open: sign-in with OAuth from an MCP client. Until then use the server only for tests in a development system.
 
 ## Installation
 
-Use the [abapgit-installation-kit](https://github.com/brandeis-consulting/abapgit-installation-kit) from version 0.3 with [ai-bridge-fiori](https://github.com/abap-ai-bridge/ai-bridge-fiori#installation) as entry repository. It brings this repository, the tool base and the HTTP entry point with it. This repository alone has no HTTP entry point, so no client can call it.
+Start with the installation repository for your system, for S/4HANA from 2023 on [ai-bridge-s4-install](https://github.com/abap-ai-bridge/ai-bridge-s4-install). It brings this repository, the tool base and the HTTP entry point with it. All of them: [overview](https://github.com/abap-ai-bridge/ai-bridge-base#repositories). This repository alone has no HTTP entry point, so no client can call it.
 
 **Update from a version before this change:** package `ZAIB_MCP_HTTP` is in ai-bridge-fiori now. [Move it](https://github.com/abap-ai-bridge/ai-bridge-fiori#move-from-the-older-repositories) before the next pull, otherwise abapGit offers to delete the HTTP service.
 
