@@ -68,6 +68,32 @@ CLASS zcl_aib_mcp_protocol DEFINITION PUBLIC FINAL CREATE PUBLIC.
       RETURNING VALUE(result) TYPE ty_response.
     METHODS tools_call
       RETURNING VALUE(result) TYPE ty_response.
+    METHODS skills_list
+      RETURNING VALUE(result) TYPE ty_response.
+    METHODS skills_get
+      RETURNING VALUE(result) TYPE ty_response.
+    METHODS resources_read
+      RETURNING VALUE(result) TYPE ty_response.
+    "! Skills for clients that do not know them: the person chooses one, the client sends its text to the model
+    METHODS prompts_list
+      RETURNING VALUE(result) TYPE ty_response.
+    METHODS prompts_get
+      RETURNING VALUE(result) TYPE ty_response.
+    "! Member of a skill in a list, for SKILLS_LIST and SKILLS_GET
+    METHODS skill_json
+      IMPORTING skill         TYPE zif_aib_mcp_server=>ty_skill
+      RETURNING VALUE(result) TYPE string.
+    "! Value of a parameter if it is a text, otherwise initial
+    METHODS text_param
+      IMPORTING name          TYPE string
+      RETURNING VALUE(result) TYPE string.
+    "! Old clients do not say what they can do in every call. They ignore what they do not know.
+    METHODS can_show_pages
+      RETURNING VALUE(result) TYPE abap_bool.
+    "! Members for caching, only in the version that knows them
+    METHODS cache_members
+      IMPORTING ttl_ms        TYPE string
+      RETURNING VALUE(result) TYPE string.
     "! The client shows a question in a form. A client that names no mode knows forms.
     METHODS can_ask
       IMPORTING meta_id       TYPE i
@@ -202,6 +228,25 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
         result = tools_call( ).
       WHEN `server/discover`.
         result = discover( ).
+      WHEN `skills/list`.
+        result = skills_list( ).
+      WHEN `skills/get`.
+        result = skills_get( ).
+      WHEN `resources/read`.
+        result = resources_read( ).
+      WHEN `resources/list`.
+        " Skills have their own list, and pages are named at the tools
+        result = success_response( `"resources":[]` && cache_members( ttl_info_ms ) ).
+      WHEN `resources/templates/list`.
+        result = success_response( `"resourceTemplates":[]` && cache_members( ttl_info_ms ) ).
+      WHEN `prompts/list`.
+        IF is_modern = abap_false.
+          result = prompts_list( ).
+        ENDIF.
+      WHEN `prompts/get`.
+        IF is_modern = abap_false.
+          result = prompts_get( ).
+        ENDIF.
       WHEN `ping`.
         IF is_modern = abap_false.
           result = success_response( `` ).
@@ -255,8 +300,12 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
                                message = `Header mismatch: Mcp-Method is missing or does not match the body` ).
       RETURN.
     ENDIF.
-    IF rpc_method = `tools/call`.
-      name = json->child( parent_id = params_id name = `name` )-value.
+    IF rpc_method = `tools/call` OR rpc_method = `resources/read`.
+      IF rpc_method = `tools/call`.
+        name = json->child( parent_id = params_id name = `name` )-value.
+      ELSE.
+        name = json->child( parent_id = params_id name = `uri` )-value.
+      ENDIF.
       IF request-mcp_name IS INITIAL OR request-mcp_name <> name.
         result = error_response( code    = error_code-header
                                  message = `Header mismatch: Mcp-Name is missing or does not match the body` ).
@@ -272,18 +321,21 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
         AND json->child( parent_id = params_id name = `protocolVersion` )-value = version_legacy_old.
       version = version_legacy_old.
     ENDIF.
-    result = success_response( |"protocolVersion":"{ version }","capabilities":\{"tools":\{\}\},|
+    result = success_response( |"protocolVersion":"{ version }","capabilities":|
+                       && |\{"tools":\{\},"prompts":\{\},"resources":\{\}\},|
                        && |"serverInfo":{ server_info( ) }| && instructions_member( ) ).
   ENDMETHOD.
 
   METHOD discover.
-    result = success_response( |"supportedVersions":{ supported_versions_json },"capabilities":\{"tools":\{\}\},|
+    result = success_response( |"supportedVersions":{ supported_versions_json },"capabilities":\{"tools":\{\},|
+                       && |"resources":\{\},"extensions":\{"{ meta_prefix }skills":\{\}\}\},|
                        && |"ttlMs":{ ttl_info_ms },"cacheScope":"private"| && instructions_member( ) ).
   ENDMETHOD.
 
   METHOD tools_list.
     DATA parts TYPE STANDARD TABLE OF string WITH DEFAULT KEY.
     DATA tool_json TYPE string.
+    DATA meta TYPE string.
     IF params_id <> 0 AND json->child( parent_id = params_id name = `cursor` )-id <> 0.
       result = error_response( status = 200 code = error_code-params message = `Invalid cursor` ).
       RETURN. " there is only one page
@@ -304,14 +356,24 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
         tool_json = tool_json && `,"annotations":{"readOnlyHint":false,"destructiveHint":false}`.
       ENDIF.
       " For an MCP server in front of SAP: how much it writes into its own log. Other clients ignore it.
+      CLEAR meta.
       CASE tool-log_edge.
         WHEN 'F'.
-          tool_json = tool_json && `,"_meta":{"io.github.abap-ai-bridge/log":"full"}`.
+          meta = `"io.github.abap-ai-bridge/log":"full"`.
         WHEN 'S'.
-          tool_json = tool_json && `,"_meta":{"io.github.abap-ai-bridge/log":"short"}`.
+          meta = `"io.github.abap-ai-bridge/log":"short"`.
         WHEN 'N'.
-          tool_json = tool_json && `,"_meta":{"io.github.abap-ai-bridge/log":"none"}`.
+          meta = `"io.github.abap-ai-bridge/log":"none"`.
       ENDCASE.
+      IF tool-page_uri IS NOT INITIAL AND can_show_pages( ) = abap_true.
+        IF meta IS NOT INITIAL.
+          meta = meta && `,`.
+        ENDIF.
+        meta = meta && `"ui":{"resourceUri":` && zcl_aib_json=>quote( tool-page_uri ) && `}`.
+      ENDIF.
+      IF meta IS NOT INITIAL.
+        tool_json = tool_json && `,"_meta":{` && meta && `}`.
+      ENDIF.
       tool_json = tool_json && `}`.
       APPEND tool_json TO parts.
     ENDLOOP.
@@ -360,6 +422,107 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
         result = success_response( `"content":[{"type":"text","text":` && zcl_aib_json=>quote( tool_result-text )
                            && `}],"isError":true` ).
     ENDCASE.
+  ENDMETHOD.
+
+  METHOD skills_list.
+    DATA parts TYPE STANDARD TABLE OF string WITH DEFAULT KEY.
+    DATA part TYPE string.
+    LOOP AT server->list_skills( client ) INTO DATA(skill).
+      part = skill_json( skill ).
+      APPEND part TO parts.
+    ENDLOOP.
+    result = success_response( `"skills":[` && concat_lines_of( table = parts sep = `,` ) && `]`
+                            && cache_members( ttl_list_ms ) ).
+  ENDMETHOD.
+
+  METHOD skills_get.
+    READ TABLE server->list_skills( client ) WITH KEY uri = text_param( `uri` ) INTO DATA(skill).
+    IF sy-subrc <> 0.
+      result = error_response( status = 200 code = error_code-params message = `Unknown skill` ).
+      RETURN.
+    ENDIF.
+    result = success_response( `"skill":` && skill_json( skill ) && cache_members( ttl_list_ms ) ).
+  ENDMETHOD.
+
+  METHOD skill_json.
+    DATA uri_json TYPE string.
+    uri_json = zcl_aib_json=>quote( skill-uri ).
+    result = |\{"uri":{ uri_json },"frontmatter":\{"name":| && zcl_aib_json=>quote( skill-name )
+          && `,"description":` && zcl_aib_json=>quote( skill-description )
+          && |\},"resources":[\{"uri":{ uri_json },"digest":"sha256:{ skill-digest }","size":{ skill-size }\}]\}|.
+  ENDMETHOD.
+
+  METHOD resources_read.
+    DATA uri TYPE string.
+    DATA meta TYPE string.
+    uri = text_param( `uri` ).
+    DATA(resource) = server->read_resource( client = client uri = uri ).
+    IF uri IS INITIAL OR resource-mime_type IS INITIAL.
+      result = error_response( status = 200 code = error_code-params message = `Unknown resource` ).
+      RETURN.
+    ENDIF.
+    IF resource-mime_type CP `*;profile=mcp-app`.
+      meta = `,"_meta":{"ui":{"prefersBorder":true}}`.
+    ENDIF.
+    result = success_response( `"contents":[{"uri":` && zcl_aib_json=>quote( uri )
+                            && `,"mimeType":` && zcl_aib_json=>quote( resource-mime_type )
+                            && `,"text":` && zcl_aib_json=>quote( resource-text ) && meta && `}]`
+                            && cache_members( ttl_list_ms ) ).
+  ENDMETHOD.
+
+  METHOD prompts_list.
+    DATA parts TYPE STANDARD TABLE OF string WITH DEFAULT KEY.
+    DATA part TYPE string.
+    LOOP AT server->list_skills( client ) INTO DATA(skill).
+      part = `{"name":` && zcl_aib_json=>quote( skill-name )
+          && `,"description":` && zcl_aib_json=>quote( skill-description ) && `}`.
+      APPEND part TO parts.
+    ENDLOOP.
+    result = success_response( `"prompts":[` && concat_lines_of( table = parts sep = `,` ) && `]` ).
+  ENDMETHOD.
+
+  METHOD prompts_get.
+    READ TABLE server->list_skills( client ) WITH KEY name = text_param( `name` ) INTO DATA(skill).
+    IF sy-subrc <> 0.
+      result = error_response( status = 200 code = error_code-params message = `Unknown prompt` ).
+      RETURN.
+    ENDIF.
+    result = success_response( `"description":` && zcl_aib_json=>quote( skill-description )
+                            && `,"messages":[{"role":"user","content":{"type":"text","text":`
+                            && zcl_aib_json=>quote( skill-text ) && `}}]` ).
+  ENDMETHOD.
+
+  METHOD text_param.
+    DATA node TYPE zcl_aib_json=>ty_node.
+    IF params_id = 0.
+      RETURN.
+    ENDIF.
+    node = json->child( parent_id = params_id name = name ).
+    IF node-kind = zcl_aib_json=>node_kind-str.
+      result = node-value.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD can_show_pages.
+    DATA node TYPE zcl_aib_json=>ty_node.
+    IF is_modern = abap_false.
+      result = abap_true.
+      RETURN.
+    ENDIF.
+    node = json->child( parent_id = params_id name = `_meta` ).
+    node = json->child( parent_id = node-id name = meta_prefix && `clientCapabilities` ).
+    node = json->child( parent_id = node-id name = `extensions` ).
+    IF node-id = 0.
+      RETURN. " a search below 0 would start at the top
+    ENDIF.
+    result = boolc( json->child( parent_id = node-id name = meta_prefix && `ui` )-id <> 0 ).
+  ENDMETHOD.
+
+  METHOD cache_members.
+    " private: what a user gets depends on their authorizations
+    IF is_modern = abap_true.
+      result = |,"ttlMs":{ ttl_ms },"cacheScope":"private"|.
+    ENDIF.
   ENDMETHOD.
 
   METHOD can_ask.

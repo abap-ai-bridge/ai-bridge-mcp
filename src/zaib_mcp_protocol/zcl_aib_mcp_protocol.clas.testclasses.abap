@@ -8,6 +8,7 @@ CLASS ltd_server DEFINITION FOR TESTING.
     DATA log_edge TYPE zif_aib_mcp_server=>ty_tool-log_edge.
     DATA client TYPE zif_aib_mcp_server=>ty_client.
     DATA answer TYPE zif_aib_mcp_server=>ty_answer.
+    DATA page_uri TYPE string.
 ENDCLASS.
 CLASS ltd_server IMPLEMENTATION.
   METHOD zif_aib_mcp_server~get_info.
@@ -18,7 +19,16 @@ CLASS ltd_server IMPLEMENTATION.
   ENDMETHOD.
   METHOD zif_aib_mcp_server~list_tools.
     result = VALUE #( ( name = `t` description = `d` input_schema = `{"type":"object"}`
-                        read_only = read_only destructive = destructive log_edge = log_edge ) ).
+                        read_only = read_only destructive = destructive log_edge = log_edge page_uri = page_uri ) ).
+  ENDMETHOD.
+  METHOD zif_aib_mcp_server~list_skills.
+    result = VALUE #( ( name = `check-orders` description = `Find "late" orders` uri = `skill://check-orders/SKILL.md`
+                        text = `# Steps` size = 7 digest = `ab12` ) ).
+  ENDMETHOD.
+  METHOD zif_aib_mcp_server~read_resource.
+    result = SWITCH #( uri
+      WHEN `skill://check-orders/SKILL.md` THEN VALUE #( mime_type = `text/markdown` text = `# Steps` )
+      WHEN `ui://t` THEN VALUE #( mime_type = `text/html;profile=mcp-app` text = `<p>` ) ).
   ENDMETHOD.
   METHOD zif_aib_mcp_server~call_tool.
     args = args_json.
@@ -50,6 +60,11 @@ CLASS ltcl_protocol DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FI
     METHODS list_is_private FOR TESTING.
     METHODS annotations FOR TESTING.
     METHODS log_level_for_edge FOR TESTING.
+    METHODS page_of_tool FOR TESTING.
+    METHODS skills FOR TESTING.
+    METHODS unknown_skill FOR TESTING.
+    METHODS resources FOR TESTING.
+    METHODS prompts_for_old_clients FOR TESTING.
     METHODS call_ok FOR TESTING.
     METHODS call_tool_error FOR TESTING.
     METHODS question FOR TESTING.
@@ -132,6 +147,62 @@ CLASS ltcl_protocol IMPLEMENTATION.
     assert( status = 200 expected_part = `"_meta":{"io.github.abap-ai-bridge/log":"short"}}]` ).
     server->log_edge = 'N'.
     assert( status = 200 expected_part = `"_meta":{"io.github.abap-ai-bridge/log":"none"}}]` ).
+  ENDMETHOD.
+  METHOD page_of_tool.
+    server->page_uri = `ui://t`.
+    modern( `tools/list` ).
+    assert( status = 200 expected_part = `"readOnlyHint":true}}]` ). " the client cannot show pages
+    modern( rpc_method = `tools/list`
+            capabilities = `{"extensions":{"io.modelcontextprotocol/ui":{"mimeTypes":["text/html;profile=mcp-app"]}}}` ).
+    assert( status = 200 expected_part = `"_meta":{"ui":{"resourceUri":"ui://t"}}}]` ).
+    server->log_edge = 'F'.
+    assert( status = 200
+            expected_part = `"_meta":{"io.github.abap-ai-bridge/log":"full","ui":{"resourceUri":"ui://t"}}}]` ).
+  ENDMETHOD.
+  METHOD skills.
+    DATA(entry) = `{"uri":"skill://check-orders/SKILL.md","frontmatter":{"name":"check-orders",`
+               && `"description":"Find \"late\" orders"},"resources":[{"uri":"skill://check-orders/SKILL.md",`
+               && `"digest":"sha256:ab12","size":7}]}`.
+    modern( `server/discover` ).
+    assert( status = 200 expected_part = `"resources":{},"extensions":{"io.modelcontextprotocol/skills":{}}}` ).
+    modern( `skills/list` ).
+    assert( status = 200 expected_part = `"resultType":"complete","skills":[` && entry
+                                      && `],"ttlMs":60000,"cacheScope":"private"` ).
+    modern( rpc_method = `skills/get` params = `"uri":"skill://check-orders/SKILL.md",` ).
+    assert( status = 200 expected_part = `"skill":` && entry && `,"ttlMs":60000,"cacheScope":"private"` ).
+  ENDMETHOD.
+  METHOD unknown_skill.
+    modern( rpc_method = `skills/get` params = `"uri":"skill://other/SKILL.md",` ).
+    assert( status = 200 expected_part = `"error":{"code":-32602` ).
+    modern( `skills/get` ).
+    assert( status = 200 expected_part = `"error":{"code":-32602` ).
+  ENDMETHOD.
+  METHOD resources.
+    modern( `resources/list` ).
+    assert( status = 200 expected_part = `"resources":[],"ttlMs":` ).
+    modern( rpc_method = `resources/read` params = `"uri":"skill://check-orders/SKILL.md",` ).
+    assert( status = 400 expected_part = `-32020` ). " the header is missing
+    request-mcp_name = `skill://check-orders/SKILL.md`.
+    assert( status = 200 expected_part = `"contents":[{"uri":"skill://check-orders/SKILL.md","mimeType":"text/markdown",`
+                                      && `"text":"# Steps"}],"ttlMs":` ).
+    modern( rpc_method = `resources/read` params = `"uri":"ui://t",` ).
+    request-mcp_name = `ui://t`.
+    assert( status = 200 expected_part = `"text":"<p>","_meta":{"ui":{"prefersBorder":true}}}]` ).
+    modern( rpc_method = `resources/read` params = `"uri":"ui://other",` ).
+    request-mcp_name = `ui://other`.
+    assert( status = 200 expected_part = `"error":{"code":-32602` ).
+  ENDMETHOD.
+  METHOD prompts_for_old_clients.
+    modern( `prompts/list` ).
+    assert( status = 404 expected_part = `-32601` ). " they get skills
+    request-version = `2025-11-25`.
+    body( `{"jsonrpc":"2.0","id":1,"method":"prompts/list"}` ).
+    assert( status = 200
+            expected_part = `"result":{"prompts":[{"name":"check-orders","description":"Find \"late\" orders"}]}` ).
+    body( `{"jsonrpc":"2.0","id":1,"method":"prompts/get","params":{"name":"check-orders"}}` ).
+    assert( status = 200 expected_part = `"messages":[{"role":"user","content":{"type":"text","text":"# Steps"}}]}` ).
+    body( `{"jsonrpc":"2.0","id":1,"method":"prompts/get","params":{"name":1}}` ).
+    assert( status = 200 expected_part = `"error":{"code":-32602` ).
   ENDMETHOD.
   METHOD call_ok.
     modern( rpc_method = `tools/call` params = `"name":"t","arguments":{"a":"ü"},` ).
@@ -265,6 +336,7 @@ CLASS ltcl_protocol IMPLEMENTATION.
   METHOD legacy_client.
     body( `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}` ).
     assert( status = 200 expected_part = `"protocolVersion":"2025-06-18"` ).
+    assert( status = 200 expected_part = `"capabilities":{"tools":{},"prompts":{},"resources":{}}` ).
     request-version = `2025-06-18`.
     body( `{"jsonrpc":"2.0","id":2,"method":"tools/list"}` ).
     assert( status = 200 expected_part = `"result":{"tools":[{"name":"t"` ).

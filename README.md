@@ -15,6 +15,10 @@ Both stay in ABAP 7.40 SP08 syntax, so that older releases can use them later. T
 
 HTTP calls with a Google ID token work, see [Sign in with Google](docs/oauth-google.md). For Microsoft Entra ID there is an [untested guide](docs/oauth-entra.md). Open: sign-in with OAuth from an MCP client. Until then use the server only for tests in a development system.
 
+**Skills:** instructions for the model that belong to a [toolset](https://github.com/abap-ai-bridge/ai-bridge-base#skills). Clients with version 2026-07-28 get them through the extension `io.modelcontextprotocol/skills`. Older clients get them as prompts that the person chooses. Not tested with a real client yet.
+
+**Results as a table in the chat:** for tools with this [setting](https://github.com/abap-ai-bridge/ai-bridge-base#results-as-a-table-in-the-chat) the server names a page that shows the result as a table to sort and search, with the extension MCP Apps. Clients without it, such as Claude Code, show the answer of the model as before. The page comes from `apps/table.html`, loads nothing from elsewhere and shows all data as plain text. Tested in a browser with a simulated client, not in a real one yet.
+
 ## Installation
 
 Start with the installation repository for your system, for S/4HANA from 2023 on [ai-bridge-s4-install](https://github.com/abap-ai-bridge/ai-bridge-s4-install). It brings this repository, the tool base and the HTTP entry point with it. All of them: [overview](https://github.com/abap-ai-bridge/ai-bridge#all-repositories). This repository alone has no HTTP entry point, so no client can call it.
@@ -57,6 +61,7 @@ Needs Node.js 24, no SAP system:
 ```
 npm ci
 npm run lint   # package dependencies, ABAP Cloud, then the shared packages against 7.40 SP08
+npm run apps   # is the class with the page for results up to date? After a change: node apps/to-abap.mjs
 npm run unit   # ABAP Unit tests, transpiled to JavaScript, with SQLite, and the test of run-http.mjs
 ```
 

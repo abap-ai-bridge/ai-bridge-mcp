@@ -8,6 +8,8 @@ CLASS zcl_aib_mcp_adapter DEFINITION PUBLIC FINAL CREATE PUBLIC.
   PRIVATE SECTION.
     DATA invoker TYPE REF TO zif_aib_invoker.
     DATA access_id TYPE zif_aib_invoker=>ty_context-access_id.
+    CONSTANTS table_uri TYPE string VALUE `ui://abap-ai-bridge/table`.
+    CONSTANTS page_type TYPE string VALUE `text/html;profile=mcp-app`.
     METHODS context
       IMPORTING client        TYPE zif_aib_mcp_server=>ty_client
       RETURNING VALUE(result) TYPE zif_aib_invoker=>ty_context.
@@ -31,7 +33,42 @@ CLASS zcl_aib_mcp_adapter IMPLEMENTATION.
 
   METHOD zif_aib_mcp_server~list_tools.
     " Unknown access point and missing authorization look the same: empty list
-    MOVE-CORRESPONDING invoker->list( context( client ) ) TO result.
+    DATA tool TYPE zif_aib_mcp_server=>ty_tool.
+    LOOP AT invoker->list( context( client ) ) INTO DATA(entry).
+      CLEAR tool.
+      MOVE-CORRESPONDING entry TO tool.
+      IF entry-result_view = zif_aib_catalog=>result_view-table.
+        tool-page_uri = table_uri.
+      ENDIF.
+      APPEND tool TO result.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD zif_aib_mcp_server~list_skills.
+    DATA skill TYPE zif_aib_mcp_server=>ty_skill.
+    DATA skills TYPE REF TO zcl_aib_skills.
+    CREATE OBJECT skills EXPORTING invoker = invoker.
+    LOOP AT skills->list( context( client ) ) INTO DATA(entry).
+      MOVE-CORRESPONDING entry TO skill.
+      skill-uri = |skill://{ entry-name }/SKILL.md|.
+      APPEND skill TO result.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD zif_aib_mcp_server~read_resource.
+    DATA table TYPE REF TO zcl_aib_result_table.
+    IF uri = table_uri.
+      " The same for everybody, without any data
+      CREATE OBJECT table.
+      result-mime_type = page_type.
+      result-text = table->get_html( ).
+      RETURN.
+    ENDIF.
+    READ TABLE zif_aib_mcp_server~list_skills( client ) WITH KEY uri = uri INTO DATA(skill).
+    IF sy-subrc = 0.
+      result-mime_type = `text/markdown`.
+      result-text = skill-text.
+    ENDIF.
   ENDMETHOD.
 
   METHOD zif_aib_mcp_server~call_tool.
