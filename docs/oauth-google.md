@@ -9,7 +9,7 @@ You let the ABAP system accept an ID token from Google. A call with such a token
 | | |
 | --- | --- |
 | Good for | testing the token logon of the HTTP service, roles and access control, without an own identity provider |
-| Not possible | signing in from an MCP client such as Claude Code. Clients send the *access token*, and for users Google issues it in a format that SAP cannot check. That needs an identity provider with access tokens in JWT format, for example Microsoft Entra ID |
+| Not possible | signing in from an MCP client such as Claude Code. Clients send the *access token*, and for users Google issues it in a format that SAP cannot check. That needs an identity provider with access tokens in JWT format, for example [Microsoft Entra ID](oauth-entra.md) |
 
 **The token is a full logon.** It is valid for the whole client of the SAP system, not only for the MCP server, until it expires after about one hour. Never post it, and map it only to a test user with few roles. Use a test system.
 
