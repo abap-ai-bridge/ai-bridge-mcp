@@ -7,6 +7,7 @@ CLASS ltd_server DEFINITION FOR TESTING.
     DATA destructive TYPE abap_bool.
     DATA log_edge TYPE zif_aib_mcp_server=>ty_tool-log_edge.
     DATA client TYPE zif_aib_mcp_server=>ty_client.
+    DATA answer TYPE zif_aib_mcp_server=>ty_answer.
 ENDCLASS.
 CLASS ltd_server IMPLEMENTATION.
   METHOD zif_aib_mcp_server~get_info.
@@ -22,8 +23,10 @@ CLASS ltd_server IMPLEMENTATION.
   METHOD zif_aib_mcp_server~call_tool.
     args = args_json.
     me->client = client.
+    me->answer = answer.
     result = SWITCH #( name
       WHEN `t` THEN VALUE #( kind = zif_aib_mcp_server=>result_kind-ok json = `{"n":1}` )
+      WHEN `q` THEN VALUE #( kind = zif_aib_mcp_server=>result_kind-question text = `Delete "4711"?` question_id = `Q1` )
       WHEN `e` THEN VALUE #( kind = zif_aib_mcp_server=>result_kind-error text = `broken` )
       ELSE VALUE #( kind = zif_aib_mcp_server=>result_kind-unknown ) ).
   ENDMETHOD.
@@ -36,7 +39,7 @@ CLASS ltcl_protocol DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FI
     METHODS setup.
     "! Valid request of version 2026-07-28
     METHODS modern
-      IMPORTING rpc_method TYPE string params TYPE string DEFAULT ``.
+      IMPORTING rpc_method TYPE string params TYPE string DEFAULT `` capabilities TYPE string DEFAULT `{}`.
     METHODS body IMPORTING json TYPE string.
     METHODS send
       RETURNING VALUE(result) TYPE zcl_aib_mcp_protocol=>ty_response.
@@ -49,6 +52,9 @@ CLASS ltcl_protocol DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FI
     METHODS log_level_for_edge FOR TESTING.
     METHODS call_ok FOR TESTING.
     METHODS call_tool_error FOR TESTING.
+    METHODS question FOR TESTING.
+    METHODS answer FOR TESTING.
+    METHODS who_can_ask FOR TESTING.
     METHODS call_unknown FOR TESTING.
     METHODS call_bad_arguments FOR TESTING.
     METHODS header_missing FOR TESTING.
@@ -79,7 +85,7 @@ CLASS ltcl_protocol IMPLEMENTATION.
     body( `{"jsonrpc":"2.0","id":7,"method":"` && rpc_method && `","params":{` && params
        && `"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28",`
        && `"io.modelcontextprotocol/clientInfo":{"name":"c","version":"9"},`
-       && `"io.modelcontextprotocol/clientCapabilities":{}}}}` ).
+       && `"io.modelcontextprotocol/clientCapabilities":` && capabilities && `}}}` ).
   ENDMETHOD.
   METHOD send.
     result = NEW zcl_aib_mcp_protocol( server )->handle( request ).
@@ -139,6 +145,50 @@ CLASS ltcl_protocol IMPLEMENTATION.
     request-mcp_name = `e`.
     assert( status = 200 expected_part = `"text":"broken"}],"isError":true` ).
     cl_abap_unit_assert=>assert_equals( act = server->args exp = `{}` ).
+  ENDMETHOD.
+  METHOD question.
+    modern( rpc_method = `tools/call` params = `"name":"q",` capabilities = `{"elicitation":{}}` ).
+    request-mcp_name = `q`.
+    assert( status = 200 expected_part = `"result":{"resultType":"input_required","inputRequests":{"confirm":{`
+      && `"method":"elicitation/create","params":{"mode":"form","message":"Delete \"4711\"?",`
+      && `"requestedSchema":{"type":"object","properties":{}}}}},"requestState":"Q1","_meta":{` ).
+    cl_abap_unit_assert=>assert_initial( server->answer ).
+  ENDMETHOD.
+  METHOD answer.
+    DATA(params) = `"name":"t","requestState":"Q1","inputResponses":{"confirm":{"action":"accept","content":{}}},`.
+    request-mcp_name = `t`.
+    modern( rpc_method = `tools/call` params = params capabilities = `{"elicitation":{}}` ).
+    assert( status = 200 expected_part = `"resultType":"complete"` ).
+    cl_abap_unit_assert=>assert_equals( act = server->answer exp = VALUE zif_aib_mcp_server=>ty_answer(
+      question_id = `Q1` action = `accept` ) ).
+    " A client that cannot ask cannot bring an answer
+    modern( rpc_method = `tools/call` params = params ).
+    assert( 200 ).
+    cl_abap_unit_assert=>assert_initial( server->answer ).
+    " Other types are no answer
+    modern( rpc_method = `tools/call` params = `"name":"t","requestState":1,"inputResponses":[],`
+            capabilities = `{"elicitation":{}}` ).
+    assert( 200 ).
+    cl_abap_unit_assert=>assert_initial( server->answer ).
+  ENDMETHOD.
+  METHOD who_can_ask.
+    request-mcp_name = `t`.
+    DATA(params) = `"name":"t",`.
+    modern( rpc_method = `tools/call` params = params ).
+    assert( 200 ).
+    cl_abap_unit_assert=>assert_false( server->client-can_ask ).
+    modern( rpc_method = `tools/call` params = params capabilities = `{"elicitation":{"url":{}}}` ).
+    assert( 200 ).
+    cl_abap_unit_assert=>assert_false( server->client-can_ask ).
+    modern( rpc_method = `tools/call` params = params capabilities = `{"elicitation":{"form":{},"url":{}}}` ).
+    assert( 200 ).
+    cl_abap_unit_assert=>assert_true( server->client-can_ask ).
+    " Old clients
+    CLEAR request-mcp_method.
+    request-version = `2025-11-25`.
+    body( `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"t"}}` ).
+    assert( 200 ).
+    cl_abap_unit_assert=>assert_false( server->client-can_ask ).
   ENDMETHOD.
   METHOD call_unknown.
     modern( rpc_method = `tools/call` params = `"name":"u",` ).

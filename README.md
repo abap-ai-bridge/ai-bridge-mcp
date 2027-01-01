@@ -9,6 +9,8 @@ MCP server inside the ABAP stack, without a server in between. The tools, their 
 | `ZAIB_MCP_PROTOCOL` | protocol, knows neither HTTP classes nor tools |
 | `ZAIB_MCP_ADAPTER` | connects the protocol and the tool base |
 
+**Questions to the person:** before a writing tool runs, the server can ask the person in front of the client, in MCP this is elicitation in form mode. It works with clients that use version 2026-07-28 and announce `elicitation`. The server stays stateless towards the client: the client repeats the call with the answer, and SAP remembers the open question for ten minutes. Which tools ask is a setting of the [tool base](https://github.com/abap-ai-bridge/ai-bridge-base#confirmation-before-a-change). Not tested with a real client yet.
+
 Both stay in ABAP 7.40 SP08 syntax, so that older releases can use them later. The HTTP entry point depends on the release: for S/4HANA 2023 and ABAP Cloud it is in [ai-bridge-fiori](https://github.com/abap-ai-bridge/ai-bridge-fiori#http-entry-point), one for older releases from 7.50 on is in [ai-bridge-legacy](https://github.com/abap-ai-bridge/ai-bridge-legacy#http-entry-point) and has never run on such a system yet.
 
 HTTP calls with a Google ID token work, see [Sign in with Google](docs/oauth-google.md). For Microsoft Entra ID there is an [untested guide](docs/oauth-entra.md). Open: sign-in with OAuth from an MCP client. Until then use the server only for tests in a development system.

@@ -30,6 +30,8 @@ CLASS zcl_aib_mcp_protocol DEFINITION PUBLIC FINAL CREATE PUBLIC.
       version_legacy_old      TYPE string VALUE `2025-06-18`,
       supported_versions_json TYPE string VALUE `["2026-07-28","2025-11-25","2025-06-18"]`,
       meta_prefix             TYPE string VALUE `io.modelcontextprotocol/`,
+      "! Key of the only question in a result, the answer comes back under the same key
+      question_key            TYPE string VALUE `confirm`,
       ttl_list_ms             TYPE string VALUE `60000`,
       ttl_info_ms             TYPE string VALUE `3600000`.
     CONSTANTS:
@@ -66,8 +68,20 @@ CLASS zcl_aib_mcp_protocol DEFINITION PUBLIC FINAL CREATE PUBLIC.
       RETURNING VALUE(result) TYPE ty_response.
     METHODS tools_call
       RETURNING VALUE(result) TYPE ty_response.
+    "! The client shows a question in a form. A client that names no mode knows forms.
+    METHODS can_ask
+      IMPORTING meta_id       TYPE i
+      RETURNING VALUE(result) TYPE abap_bool.
+    "! The answer of the person, if this call repeats an earlier one
+    METHODS read_answer
+      RETURNING VALUE(result) TYPE zif_aib_mcp_server=>ty_answer.
+    "! The form has no fields, the person only agrees or not
+    METHODS question_response
+      IMPORTING question      TYPE zif_aib_mcp_server=>ty_result
+      RETURNING VALUE(result) TYPE ty_response.
     METHODS success_response
       IMPORTING members       TYPE string
+                result_type   TYPE string DEFAULT `complete`
       RETURNING VALUE(result) TYPE ty_response.
     METHODS error_response
       IMPORTING status        TYPE i DEFAULT 400
@@ -175,6 +189,10 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
         client-version = json->child( parent_id = client_node-id name = `version` )-value.
       ENDIF.
       client-trace_id = json->child( parent_id = meta_node-id name = `traceparent` )-value.
+    ENDIF.
+
+    IF is_modern = abap_true.
+      client-can_ask = can_ask( meta_node-id ). " the minimum for old clients has no questions
     ENDIF.
 
     CASE rpc_method.
@@ -325,11 +343,16 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
     ELSE.
       args_json = json->to_json( args_node-id ).
     ENDIF.
-    tool_result = server->call_tool( client = client name = name_node-value args_json = args_json ).
+    tool_result = server->call_tool( client    = client
+                                     name      = name_node-value
+                                     args_json = args_json
+                                     answer    = read_answer( ) ).
     CASE tool_result-kind.
       WHEN zif_aib_mcp_server=>result_kind-ok.
         result = success_response( `"content":[{"type":"text","text":` && zcl_aib_json=>quote( tool_result-json )
                            && `}],"structuredContent":` && tool_result-json && `,"isError":false` ).
+      WHEN zif_aib_mcp_server=>result_kind-question.
+        result = question_response( tool_result ).
       WHEN zif_aib_mcp_server=>result_kind-unknown.
         result = error_response( status = 200 code = error_code-params
                                  message = `Unknown tool: ` && name_node-value ).
@@ -339,11 +362,53 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
     ENDCASE.
   ENDMETHOD.
 
+  METHOD can_ask.
+    DATA node TYPE zcl_aib_json=>ty_node.
+    node = json->child( parent_id = meta_id name = meta_prefix && `clientCapabilities` ).
+    IF node-kind <> zcl_aib_json=>node_kind-object.
+      RETURN.
+    ENDIF.
+    node = json->child( parent_id = node-id name = `elicitation` ).
+    IF node-kind <> zcl_aib_json=>node_kind-object.
+      RETURN.
+    ENDIF.
+    result = boolc( json->child( parent_id = node-id name = `form` )-id <> 0
+                 OR json->child( parent_id = node-id name = `url` )-id = 0 ).
+  ENDMETHOD.
+
+  METHOD read_answer.
+    DATA state_node TYPE zcl_aib_json=>ty_node.
+    DATA node TYPE zcl_aib_json=>ty_node.
+    IF client-can_ask = abap_false.
+      RETURN.
+    ENDIF.
+    state_node = json->child( parent_id = params_id name = `requestState` ).
+    node = json->child( parent_id = params_id name = `inputResponses` ).
+    IF state_node-kind <> zcl_aib_json=>node_kind-str OR node-kind <> zcl_aib_json=>node_kind-object.
+      RETURN.
+    ENDIF.
+    node = json->child( parent_id = node-id name = question_key ).
+    IF node-kind <> zcl_aib_json=>node_kind-object.
+      RETURN.
+    ENDIF.
+    result-question_id = state_node-value.
+    result-action      = json->child( parent_id = node-id name = `action` )-value.
+  ENDMETHOD.
+
+  METHOD question_response.
+    result = success_response(
+      result_type = `input_required`
+      members     = |"inputRequests":\{"{ question_key }":\{"method":"elicitation/create","params":\{"mode":"form","message":|
+                 && zcl_aib_json=>quote( question-text )
+                 && `,"requestedSchema":{"type":"object","properties":{}}}}},"requestState":`
+                 && zcl_aib_json=>quote( question-question_id ) ).
+  ENDMETHOD.
+
   METHOD success_response.
     DATA all_members TYPE string.
     all_members = members.
     IF is_modern = abap_true.
-      all_members = |"resultType":"complete",{ members },"_meta":\{"{ meta_prefix }serverInfo":{ server_info( ) }\}|.
+      all_members = |"resultType":"{ result_type }",{ members },"_meta":\{"{ meta_prefix }serverInfo":{ server_info( ) }\}|.
     ENDIF.
     result-status = 200.
     result-body = |\{"jsonrpc":"2.0","id":{ request_id },"result":\{{ all_members }\}\}|.
