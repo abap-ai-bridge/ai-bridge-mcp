@@ -103,8 +103,9 @@ ENDCLASS.
 What you need to know for your own tool:
 
 - **Names:** the client sees `soldToParty` for `SOLD_TO_PARTY`.
-- **Types:** text, `n`, `d`, integers, packed and decimal floating point numbers, `abap_bool`, and structures and standard tables of them. Lengths are checked before `RUN` is called. A date is `YYYY-MM-DD` for the client. Fields such as `EXCEEDED` must have the type `abap_bool`, otherwise the client gets a text.
-- **Input fields:** every field needs a text and is mandatory. With `optional = abap_true` it may be missing and is then initial. ``allowed = VALUE #( ( `A` ) ( `B` ) )`` restricts a text to these values. Everything else, such as value ranges, you check in `RUN`.
+- **Types:** text, `n`, `d`, integers, packed and decimal floating point numbers, `abap_bool`, and structures and standard tables of them. Lengths are checked before `RUN` is called. A date is `YYYY-MM-DD` for the client. Fields such as `EXCEEDED` must have the type `abap_bool`, otherwise the client gets a text. A text with a fixed length must not end with a space, use `string` for free text.
+- **Input fields:** every field needs a text and is mandatory. With `optional = abap_true` it may be missing and is then initial. ``allowed = VALUE #( ( `A` ) ( `B` ) )`` restricts a text to these values. ``default = `30` `` fills a missing field, name the value in the text too. `min_length` is for texts, `min_entries` and `max_entries` are for tables. Everything else, such as value ranges, you check in `RUN`.
+- **Output fields:** the client always gets all of them. With `optional = abap_true` a field is left out when it is initial, also a `0` or `abap_false`.
 - **Fields in tables and structures:** write the path, for example `OUTPUT-ITEMS-PRICE`.
 - **Texts:** the model reads them to fill the input and to understand the output. Write them for somebody who does not know your system.
 - **Errors:** raise `ZCX_AIB_TOOL` with a text that the model may see. The text of every other exception goes only into `ZAIB_AUDIT`.
