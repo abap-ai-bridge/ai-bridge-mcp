@@ -110,7 +110,8 @@ What you need to know for your own tool:
 - **Texts:** the model reads them to fill the input and to understand the output. Write them for somebody who does not know your system.
 - **Errors:** raise `ZCX_AIB_TOOL` with a text that the model may see. The text of every other exception goes only into `ZAIB_AUDIT`.
 - **Authorizations:** the tool base checks whether the user may call the tool, not which data it returns. Read from views with access control, or check yourself.
-- **Changing data:** set `activity_create` or `activity_delete` instead of `activity_read`. Never use `COMMIT` or `ROLLBACK`, the tool base commits after success. The access point must allow writing tools, field `MAY_WRITE` in `ZAIB_ACCESS`.
+- **Changing data:** set `activity_create`, `activity_change`, `activity_execute` (a business step such as a release) or `activity_delete` instead of `activity_read`. Never use `COMMIT` or `ROLLBACK`: the tool base saves after `RUN`, and only then the client hears of a success. If something exists only after the save, redefine `AFTER_SAVE` and fill the output there. The access point must allow writing tools, field `MAY_WRITE` in `ZAIB_ACCESS`.
+- **RAP business objects:** use the superclass `ZCL_AIB_RAP_TOOL` of ai-bridge-fiori, see [Writing tools on RAP business objects](https://github.com/abap-ai-bridge/ai-bridge-fiori#writing-tools-on-rap-business-objects). It turns the messages of the object into the answer for the client.
 
 ## 3. Register the tool
 
