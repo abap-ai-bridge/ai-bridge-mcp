@@ -285,6 +285,15 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
         " Without the hint a client has to assume the worst
         tool_json = tool_json && `,"annotations":{"readOnlyHint":false,"destructiveHint":false}`.
       ENDIF.
+      " For an MCP server in front of SAP: how much it writes into its own log. Other clients ignore it.
+      CASE tool-log_edge.
+        WHEN 'F'.
+          tool_json = tool_json && `,"_meta":{"io.github.abap-ai-bridge/log":"full"}`.
+        WHEN 'S'.
+          tool_json = tool_json && `,"_meta":{"io.github.abap-ai-bridge/log":"short"}`.
+        WHEN 'N'.
+          tool_json = tool_json && `,"_meta":{"io.github.abap-ai-bridge/log":"none"}`.
+      ENDCASE.
       tool_json = tool_json && `}`.
       APPEND tool_json TO parts.
     ENDLOOP.
