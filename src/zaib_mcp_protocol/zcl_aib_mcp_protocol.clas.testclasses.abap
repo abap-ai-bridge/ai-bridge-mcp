@@ -9,6 +9,8 @@ CLASS ltd_server DEFINITION FOR TESTING.
     DATA client TYPE zif_aib_mcp_server=>ty_client.
     DATA answer TYPE zif_aib_mcp_server=>ty_answer.
     DATA page_uri TYPE string.
+    DATA task TYPE zif_aib_mcp_server=>ty_task.
+    DATA task_kind TYPE c LENGTH 1.
 ENDCLASS.
 CLASS ltd_server IMPLEMENTATION.
   METHOD zif_aib_mcp_server~get_info.
@@ -30,6 +32,14 @@ CLASS ltd_server IMPLEMENTATION.
       WHEN `skill://check-orders/SKILL.md` THEN VALUE #( mime_type = `text/markdown` text = `# Steps` )
       WHEN `ui://t` THEN VALUE #( mime_type = `text/html;profile=mcp-app` text = `<p>` ) ).
   ENDMETHOD.
+  METHOD zif_aib_mcp_server~get_task.
+    IF id = task-id.
+      result = VALUE #( kind = task_kind json = `{"n":1}` text = `broken` task = task ).
+    ENDIF.
+  ENDMETHOD.
+  METHOD zif_aib_mcp_server~cancel_task.
+    result = boolc( id = task-id ).
+  ENDMETHOD.
   METHOD zif_aib_mcp_server~call_tool.
     args = args_json.
     me->client = client.
@@ -37,6 +47,7 @@ CLASS ltd_server IMPLEMENTATION.
     result = SWITCH #( name
       WHEN `t` THEN VALUE #( kind = zif_aib_mcp_server=>result_kind-ok json = `{"n":1}` )
       WHEN `q` THEN VALUE #( kind = zif_aib_mcp_server=>result_kind-question text = `Delete "4711"?` question_id = `Q1` )
+      WHEN `l` THEN VALUE #( kind = zif_aib_mcp_server=>result_kind-task task = task )
       WHEN `a` THEN VALUE #( kind = zif_aib_mcp_server=>result_kind-approval text = `Delete "4711"?` question_id = `Q1` )
       WHEN `e` THEN VALUE #( kind = zif_aib_mcp_server=>result_kind-error text = `broken` )
       ELSE VALUE #( kind = zif_aib_mcp_server=>result_kind-unknown ) ).
@@ -73,6 +84,10 @@ CLASS ltcl_protocol DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FI
     METHODS who_can_ask FOR TESTING.
     METHODS approval_by_link FOR TESTING.
     METHODS approval_as_text FOR TESTING.
+    METHODS who_can_wait FOR TESTING.
+    METHODS task FOR TESTING.
+    METHODS task_methods FOR TESTING.
+    METHODS poll RETURNING VALUE(result) TYPE string.
     METHODS call_unknown FOR TESTING.
     METHODS call_bad_arguments FOR TESTING.
     METHODS header_missing FOR TESTING.
@@ -138,6 +153,54 @@ CLASS ltcl_protocol IMPLEMENTATION.
     CLEAR request-path.
     assert( status = 200 expected_part = `does not offer the page` ).
   ENDMETHOD.
+  METHOD who_can_wait.
+    request-mcp_name = `t`.
+    modern( rpc_method = `tools/call` params = `"name":"t",` ).
+    send( ).
+    cl_abap_unit_assert=>assert_false( server->client-can_wait ).
+    modern( rpc_method = `tools/call` params = `"name":"t",`
+            capabilities = `{"extensions":{"io.modelcontextprotocol/tasks":{}}}` ).
+    send( ).
+    cl_abap_unit_assert=>assert_true( server->client-can_wait ).
+  ENDMETHOD.
+  METHOD poll.
+    request-mcp_name = `T1`.
+    modern( rpc_method = `tasks/get` params = `"taskId":"T1",` ).
+    result = send( )-body.
+  ENDMETHOD.
+  METHOD task.
+    server->task = VALUE #( id = `T1` created_at = 20270102080910 changed_at = 20270102080911 ttl_seconds = 60 ).
+    DATA(members) = `"taskId":"T1","status":"working","createdAt":"2027-01-02T08:09:10Z",`
+                 && `"lastUpdatedAt":"2027-01-02T08:09:11Z","ttlMs":60000,"pollIntervalMs":5000,"_meta"`.
+    request-mcp_name = `l`.
+    modern( rpc_method = `tools/call` params = `"name":"l",` ).
+    assert( status = 200 expected_part = `"result":{"resultType":"task",` && members ).
+    cl_abap_unit_assert=>assert_char_cp( act = poll( ) exp = `*"resultType":"complete",` && members && `*` ).
+    server->task-is_finished = abap_true.
+    server->task_kind = zif_aib_mcp_server=>result_kind-ok.
+    cl_abap_unit_assert=>assert_char_cp( act = poll( ) exp = `*"status":"completed"*"result":{"content":[*"isError":false}*` ).
+    server->task_kind = zif_aib_mcp_server=>result_kind-error.
+    cl_abap_unit_assert=>assert_char_cp( act = poll( ) exp = `*"status":"completed"*"text":"broken"}],"isError":true}*` ).
+    server->task_kind = zif_aib_mcp_server=>result_kind-unknown.
+    cl_abap_unit_assert=>assert_char_cp( act = poll( ) exp = `*not available any more*"isError":true}*` ).
+    server->task-is_finished = abap_false.
+    server->task-is_cancelled = abap_true.
+    cl_abap_unit_assert=>assert_char_cp( act = poll( ) exp = `*"status":"cancelled"*` ).
+  ENDMETHOD.
+  METHOD task_methods.
+    server->task-id = `T1`.
+    LOOP AT VALUE string_table( ( `tasks/cancel` ) ( `tasks/update` ) ) INTO DATA(rpc_method).
+      request-mcp_name = `T1`.
+      modern( rpc_method = rpc_method params = `"taskId":"T1",` ).
+      assert( status = 200 expected_part = `"result":{"resultType":"complete","_meta"` ).
+      modern( rpc_method = rpc_method params = `"taskId":"T2",` ).
+      assert( status = 400 expected_part = `Mcp-Name` ).
+      request-mcp_name = `T2`.
+      assert( status = 200 expected_part = `Unknown task` ).
+    ENDLOOP.
+    modern( rpc_method = `tasks/get` params = `"taskId":"T2",` ).
+    assert( status = 200 expected_part = `Unknown task` ).
+  ENDMETHOD.
   METHOD discover.
     modern( `server/discover` ).
     assert( status = 200 expected_part = `"id":7,"result":{"resultType":"complete","supportedVersions":["2026-07-28"` ).
@@ -190,7 +253,7 @@ CLASS ltcl_protocol IMPLEMENTATION.
                && `"description":"Find \"late\" orders"},"resources":[{"uri":"skill://check-orders/SKILL.md",`
                && `"digest":"sha256:ab12","size":7}]}`.
     modern( `server/discover` ).
-    assert( status = 200 expected_part = `"resources":{},"extensions":{"io.modelcontextprotocol/skills":{}}}` ).
+    assert( status = 200 expected_part = `"resources":{},"extensions":{"io.modelcontextprotocol/skills":{},` ).
     modern( `skills/list` ).
     assert( status = 200 expected_part = `"resultType":"complete","skills":[` && entry
                                       && `],"ttlMs":60000,"cacheScope":"private"` ).

@@ -29,7 +29,7 @@ function headersFor(message) {
   if (version && message.method !== "initialize") headers["mcp-protocol-version"] = version;
   if (message.method) headers["mcp-method"] = message.method;
   if (["tools/call", "resources/read", "prompts/get"].includes(message.method)) {
-    const name = String(message.params?.name ?? message.params?.uri ?? "");
+    const name = String(message.params?.name ?? message.params?.uri ?? message.params?.taskId ?? "");
     headers["mcp-name"] = /^[\x21-\x7e]+$/.test(name) ? name : `=?base64?${Buffer.from(name).toString("base64")}?=`;
   }
   return headers;

@@ -7,6 +7,7 @@ INTERFACE zif_aib_mcp_server PUBLIC.
       unknown TYPE c LENGTH 1 VALUE 'U', " tool does not exist for this user
       question TYPE c LENGTH 1 VALUE 'Q', " nothing happened yet, a person must answer TEXT first
       approval TYPE c LENGTH 1 VALUE 'A', " the same, but the person answers on a page of this system
+      task     TYPE c LENGTH 1 VALUE 'T', " goes on in the background, see TASK
     END OF result_kind.
   "! The page for an approval: <address of the server>/approve/<QUESTION_ID>
   CONSTANTS approval_segment TYPE string VALUE `approve`.
@@ -20,6 +21,7 @@ INTERFACE zif_aib_mcp_server PUBLIC.
       version  TYPE string,
       trace_id TYPE string,
       can_ask  TYPE abap_bool, " can show a question to a person
+      can_wait TYPE abap_bool, " can ask for a result later
     END OF ty_client,
     BEGIN OF ty_tool,
       name          TYPE string,
@@ -32,11 +34,21 @@ INTERFACE zif_aib_mcp_server PUBLIC.
       page_uri      TYPE string, " page for READ_RESOURCE that shows the result in the chat (MCP Apps), may be initial
     END OF ty_tool,
     tt_tool TYPE STANDARD TABLE OF ty_tool WITH DEFAULT KEY,
+    "! A call in the background
+    BEGIN OF ty_task,
+      id           TYPE string, " initial: does not exist for this user
+      is_finished  TYPE abap_bool,
+      is_cancelled TYPE abap_bool,
+      created_at   TYPE timestamp,
+      changed_at   TYPE timestamp,
+      ttl_seconds  TYPE i,
+    END OF ty_task,
     BEGIN OF ty_result,
       kind TYPE c LENGTH 1,
       json TYPE string, " if ok: JSON object
       text TYPE string, " if error, question or approval
       question_id TYPE string, " if question or approval, comes back with the answer
+      task TYPE ty_task,
     END OF ty_result,
     BEGIN OF ty_answer,
       question_id TYPE string,
@@ -71,6 +83,16 @@ INTERFACE zif_aib_mcp_server PUBLIC.
               args_json     TYPE string
               answer        TYPE ty_answer OPTIONAL
     RETURNING VALUE(result) TYPE ty_result.
+  "! @parameter result | kind TASK as long as it is not finished, otherwise as CALL_TOOL. TASK is filled in both cases.
+  METHODS get_task DEFAULT IGNORE
+    IMPORTING client        TYPE ty_client
+              id            TYPE string
+    RETURNING VALUE(result) TYPE ty_result.
+  "! @parameter result | the task exists. It may go on nevertheless.
+  METHODS cancel_task DEFAULT IGNORE
+    IMPORTING client        TYPE ty_client
+              id            TYPE string
+    RETURNING VALUE(result) TYPE abap_bool.
   "! For clients that do not know skills they are offered as prompts
   METHODS list_skills DEFAULT IGNORE
     IMPORTING client        TYPE ty_client

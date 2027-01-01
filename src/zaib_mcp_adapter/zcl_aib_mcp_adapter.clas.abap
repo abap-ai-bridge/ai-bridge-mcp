@@ -10,6 +10,12 @@ CLASS zcl_aib_mcp_adapter DEFINITION PUBLIC FINAL CREATE PUBLIC.
     DATA access_id TYPE zif_aib_invoker=>ty_context-access_id.
     CONSTANTS table_uri TYPE string VALUE `ui://abap-ai-bridge/table`.
     CONSTANTS page_type TYPE string VALUE `text/html;profile=mcp-app`.
+    METHODS to_result
+      IMPORTING outcome       TYPE zif_aib_invoker=>ty_outcome
+      RETURNING VALUE(result) TYPE zif_aib_mcp_server=>ty_result.
+    METHODS to_task
+      IMPORTING task          TYPE zif_aib_invoker=>ty_task
+      RETURNING VALUE(result) TYPE zif_aib_mcp_server=>ty_task.
     METHODS context
       IMPORTING client        TYPE zif_aib_mcp_server=>ty_client
       RETURNING VALUE(result) TYPE zif_aib_invoker=>ty_context.
@@ -79,6 +85,40 @@ CLASS zcl_aib_mcp_adapter IMPLEMENTATION.
                                    tool      = name
                                    args_json = args_json
                                    answer    = invoker_answer ).
+    result = to_result( outcome ).
+    IF outcome-task_id IS NOT INITIAL.
+      result-task = to_task( invoker->read_task( context = context( client ) task_id = outcome-task_id ) ).
+      result-task-id = outcome-task_id.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD zif_aib_mcp_server~get_task.
+    DATA(task) = invoker->read_task( context = context( client ) task_id = id ).
+    IF task-task_id IS INITIAL.
+      RETURN.
+    ENDIF.
+    IF task-is_finished = abap_true.
+      result = to_result( task-outcome ).
+    ELSE.
+      result-kind = zif_aib_mcp_server=>result_kind-task.
+    ENDIF.
+    result-task = to_task( task ).
+  ENDMETHOD.
+
+  METHOD zif_aib_mcp_server~cancel_task.
+    result = invoker->cancel_task( context = context( client ) task_id = id ).
+  ENDMETHOD.
+
+  METHOD to_task.
+    result-id           = task-task_id.
+    result-is_finished  = task-is_finished.
+    result-is_cancelled = task-is_cancelled.
+    result-created_at   = task-created_at.
+    result-changed_at   = task-changed_at.
+    result-ttl_seconds  = task-ttl_seconds.
+  ENDMETHOD.
+
+  METHOD to_result.
     result-json = outcome-json.
     result-text = outcome-message.
     result-question_id = outcome-question_id.
@@ -90,6 +130,8 @@ CLASS zcl_aib_mcp_adapter IMPLEMENTATION.
         IF outcome-is_in_sap = abap_true.
           result-kind = zif_aib_mcp_server=>result_kind-approval.
         ENDIF.
+      WHEN zif_aib_invoker=>status-task.
+        result-kind = zif_aib_mcp_server=>result_kind-task.
       WHEN zif_aib_invoker=>status-unavail.
         result-kind = zif_aib_mcp_server=>result_kind-unknown.
       WHEN OTHERS.
@@ -103,5 +145,6 @@ CLASS zcl_aib_mcp_adapter IMPLEMENTATION.
     result-caller    = |{ client-name } { client-version }|.
     result-trace_id  = client-trace_id.
     result-can_ask   = client-can_ask.
+    result-can_wait  = client-can_wait.
   ENDMETHOD.
 ENDCLASS.

@@ -33,6 +33,8 @@ CLASS zcl_aib_mcp_protocol DEFINITION PUBLIC FINAL CREATE PUBLIC.
       meta_prefix             TYPE string VALUE `io.modelcontextprotocol/`,
       "! Key of the only question in a result, the answer comes back under the same key
       question_key            TYPE string VALUE `confirm`,
+      "! How often a client asks for a call in the background
+      poll_ms                 TYPE string VALUE `5000`,
       ttl_list_ms             TYPE string VALUE `60000`,
       ttl_info_ms             TYPE string VALUE `3600000`.
     CONSTANTS:
@@ -71,6 +73,23 @@ CLASS zcl_aib_mcp_protocol DEFINITION PUBLIC FINAL CREATE PUBLIC.
       RETURNING VALUE(result) TYPE ty_response.
     METHODS tools_call
       RETURNING VALUE(result) TYPE ty_response.
+    METHODS tasks_get
+      RETURNING VALUE(result) TYPE ty_response.
+    METHODS tasks_cancel
+      RETURNING VALUE(result) TYPE ty_response.
+    "! The client answers a question of a running call. Ours are all asked before the call goes into the background.
+    METHODS tasks_update
+      RETURNING VALUE(result) TYPE ty_response.
+    METHODS task_members
+      IMPORTING task          TYPE zif_aib_mcp_server=>ty_task
+      RETURNING VALUE(result) TYPE string.
+    "! Result of a tool, as an answer to the call or inside of a task
+    METHODS content_members
+      IMPORTING tool_result   TYPE zif_aib_mcp_server=>ty_result
+      RETURNING VALUE(result) TYPE string.
+    METHODS iso_time
+      IMPORTING timestamp     TYPE timestamp
+      RETURNING VALUE(result) TYPE string.
     METHODS skills_list
       RETURNING VALUE(result) TYPE ty_response.
     METHODS skills_get
@@ -90,6 +109,9 @@ CLASS zcl_aib_mcp_protocol DEFINITION PUBLIC FINAL CREATE PUBLIC.
     METHODS text_param
       IMPORTING name          TYPE string
       RETURNING VALUE(result) TYPE string.
+    METHODS has_extension
+      IMPORTING name          TYPE string
+      RETURNING VALUE(result) TYPE abap_bool.
     "! Old clients do not say what they can do in every call. They ignore what they do not know.
     METHODS can_show_pages
       RETURNING VALUE(result) TYPE abap_bool.
@@ -235,6 +257,7 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
     IF is_modern = abap_true.
       client-can_ask = can_ask( meta_node-id ). " the minimum for old clients has no questions
       can_open_links = can_open( meta_node-id ).
+      client-can_wait = has_extension( `tasks` ).
     ENDIF.
 
     CASE rpc_method.
@@ -244,6 +267,12 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
         result = tools_call( ).
       WHEN `server/discover`.
         result = discover( ).
+      WHEN `tasks/get`.
+        result = tasks_get( ).
+      WHEN `tasks/cancel`.
+        result = tasks_cancel( ).
+      WHEN `tasks/update`.
+        result = tasks_update( ).
       WHEN `skills/list`.
         result = skills_list( ).
       WHEN `skills/get`.
@@ -274,6 +303,7 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD check_modern.
+    DATA name_member TYPE string.
     DATA name TYPE string.
     DATA meta_node TYPE zcl_aib_json=>ty_node.
     DATA version_node TYPE zcl_aib_json=>ty_node.
@@ -316,12 +346,16 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
                                message = `Header mismatch: Mcp-Method is missing or does not match the body` ).
       RETURN.
     ENDIF.
-    IF rpc_method = `tools/call` OR rpc_method = `resources/read`.
-      IF rpc_method = `tools/call`.
-        name = json->child( parent_id = params_id name = `name` )-value.
-      ELSE.
-        name = json->child( parent_id = params_id name = `uri` )-value.
-      ENDIF.
+    CASE rpc_method.
+      WHEN `tools/call`.
+        name_member = `name`.
+      WHEN `resources/read`.
+        name_member = `uri`.
+      WHEN `tasks/get` OR `tasks/update` OR `tasks/cancel`.
+        name_member = `taskId`.
+    ENDCASE.
+    IF name_member IS NOT INITIAL.
+      name = json->child( parent_id = params_id name = name_member )-value.
       IF request-mcp_name IS INITIAL OR request-mcp_name <> name.
         result = error_response( code    = error_code-header
                                  message = `Header mismatch: Mcp-Name is missing or does not match the body` ).
@@ -344,7 +378,7 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
 
   METHOD discover.
     result = success_response( |"supportedVersions":{ supported_versions_json },"capabilities":\{"tools":\{\},|
-                       && |"resources":\{\},"extensions":\{"{ meta_prefix }skills":\{\}\}\},|
+                       && |"resources":\{\},"extensions":\{"{ meta_prefix }skills":\{\},"{ meta_prefix }tasks":\{\}\}\},|
                        && |"ttlMs":{ ttl_info_ms },"cacheScope":"private"| && instructions_member( ) ).
   ENDMETHOD.
 
@@ -428,9 +462,8 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
                                      args_json = args_json
                                      answer    = answer ).
     CASE tool_result-kind.
-      WHEN zif_aib_mcp_server=>result_kind-ok.
-        result = success_response( `"content":[{"type":"text","text":` && zcl_aib_json=>quote( tool_result-json )
-                           && `}],"structuredContent":` && tool_result-json && `,"isError":false` ).
+      WHEN zif_aib_mcp_server=>result_kind-task.
+        result = success_response( result_type = `task` members = task_members( tool_result-task ) ).
       WHEN zif_aib_mcp_server=>result_kind-question.
         result = question_response( tool_result ).
       WHEN zif_aib_mcp_server=>result_kind-approval.
@@ -439,9 +472,71 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
         result = error_response( status = 200 code = error_code-params
                                  message = `Unknown tool: ` && name_node-value ).
       WHEN OTHERS.
-        result = success_response( `"content":[{"type":"text","text":` && zcl_aib_json=>quote( tool_result-text )
-                           && `}],"isError":true` ).
+        result = success_response( content_members( tool_result ) ).
     ENDCASE.
+  ENDMETHOD.
+
+  METHOD content_members.
+    IF tool_result-kind = zif_aib_mcp_server=>result_kind-ok.
+      result = `"content":[{"type":"text","text":` && zcl_aib_json=>quote( tool_result-json )
+            && `}],"structuredContent":` && tool_result-json && `,"isError":false`.
+    ELSE.
+      result = `"content":[{"type":"text","text":` && zcl_aib_json=>quote( tool_result-text ) && `}],"isError":true`.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD tasks_get.
+    DATA(found) = server->get_task( client = client id = text_param( `taskId` ) ).
+    IF found-task-id IS INITIAL.
+      result = error_response( status = 200 code = error_code-params message = `Unknown task` ).
+      RETURN.
+    ENDIF.
+    DATA(members) = task_members( found-task ).
+    IF found-task-is_finished = abap_true.
+      IF found-kind = zif_aib_mcp_server=>result_kind-unknown.
+        " Locked or not allowed any more when the call began
+        found-text = `The tool was not available any more, nothing was done.`.
+      ENDIF.
+      members = members && `,"result":{` && content_members( found ) && `}`.
+    ENDIF.
+    result = success_response( members ).
+  ENDMETHOD.
+
+  METHOD tasks_cancel.
+    IF server->cancel_task( client = client id = text_param( `taskId` ) ) = abap_true.
+      result = success_response( `` ).
+    ELSE.
+      result = error_response( status = 200 code = error_code-params message = `Unknown task` ).
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD tasks_update.
+    DATA(found) = server->get_task( client = client id = text_param( `taskId` ) ).
+    IF found-task-id IS NOT INITIAL.
+      result = success_response( `` ).
+    ELSE.
+      result = error_response( status = 200 code = error_code-params message = `Unknown task` ).
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD task_members.
+    DATA status TYPE string.
+    IF task-is_finished = abap_true.
+      status = `completed`.
+    ELSEIF task-is_cancelled = abap_true.
+      status = `cancelled`.
+    ELSE.
+      status = `working`.
+    ENDIF.
+    result = `"taskId":` && zcl_aib_json=>quote( task-id )
+          && |,"status":"{ status }","createdAt":"{ iso_time( task-created_at ) }",|
+          && |"lastUpdatedAt":"{ iso_time( task-changed_at ) }","ttlMs":{ task-ttl_seconds }000,"pollIntervalMs":{ poll_ms }|.
+  ENDMETHOD.
+
+  METHOD iso_time.
+    DATA digits TYPE c LENGTH 14.
+    digits = |{ timestamp }|.
+    result = |{ digits(4) }-{ digits+4(2) }-{ digits+6(2) }T{ digits+8(2) }:{ digits+10(2) }:{ digits+12(2) }Z|.
   ENDMETHOD.
 
   METHOD skills_list.
@@ -523,19 +618,23 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
     ENDIF.
   ENDMETHOD.
 
-  METHOD can_show_pages.
+  METHOD has_extension.
     DATA node TYPE zcl_aib_json=>ty_node.
-    IF is_modern = abap_false.
-      result = abap_true.
-      RETURN.
-    ENDIF.
     node = json->child( parent_id = params_id name = `_meta` ).
     node = json->child( parent_id = node-id name = meta_prefix && `clientCapabilities` ).
     node = json->child( parent_id = node-id name = `extensions` ).
     IF node-id = 0.
       RETURN. " a search below 0 would start at the top
     ENDIF.
-    result = boolc( json->child( parent_id = node-id name = meta_prefix && `ui` )-id <> 0 ).
+    result = boolc( json->child( parent_id = node-id name = meta_prefix && name )-id <> 0 ).
+  ENDMETHOD.
+
+  METHOD can_show_pages.
+    IF is_modern = abap_false.
+      result = abap_true.
+      RETURN.
+    ENDIF.
+    result = has_extension( `ui` ).
   ENDMETHOD.
 
   METHOD cache_members.
@@ -625,7 +724,10 @@ CLASS zcl_aib_mcp_protocol IMPLEMENTATION.
     DATA all_members TYPE string.
     all_members = members.
     IF is_modern = abap_true.
-      all_members = |"resultType":"{ result_type }",{ members },"_meta":\{"{ meta_prefix }serverInfo":{ server_info( ) }\}|.
+      IF members IS NOT INITIAL.
+        all_members = `,` && members.
+      ENDIF.
+      all_members = |"resultType":"{ result_type }"{ all_members },"_meta":\{"{ meta_prefix }serverInfo":{ server_info( ) }\}|.
     ENDIF.
     result-status = 200.
     result-body = |\{"jsonrpc":"2.0","id":{ request_id },"result":\{{ all_members }\}\}|.
