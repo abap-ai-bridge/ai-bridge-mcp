@@ -5,6 +5,7 @@ CLASS ltd_server DEFINITION FOR TESTING.
     DATA instructions TYPE string.
     DATA read_only TYPE abap_bool VALUE abap_true.
     DATA destructive TYPE abap_bool.
+    DATA log_edge TYPE zif_aib_mcp_server=>ty_tool-log_edge.
     DATA client TYPE zif_aib_mcp_server=>ty_client.
 ENDCLASS.
 CLASS ltd_server IMPLEMENTATION.
@@ -16,7 +17,7 @@ CLASS ltd_server IMPLEMENTATION.
   ENDMETHOD.
   METHOD zif_aib_mcp_server~list_tools.
     result = VALUE #( ( name = `t` description = `d` input_schema = `{"type":"object"}`
-                        read_only = read_only destructive = destructive ) ).
+                        read_only = read_only destructive = destructive log_edge = log_edge ) ).
   ENDMETHOD.
   METHOD zif_aib_mcp_server~call_tool.
     args = args_json.
@@ -45,6 +46,7 @@ CLASS ltcl_protocol DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FI
     METHODS instructions FOR TESTING.
     METHODS list_is_private FOR TESTING.
     METHODS annotations FOR TESTING.
+    METHODS log_level_for_edge FOR TESTING.
     METHODS call_ok FOR TESTING.
     METHODS call_tool_error FOR TESTING.
     METHODS call_unknown FOR TESTING.
@@ -114,6 +116,16 @@ CLASS ltcl_protocol IMPLEMENTATION.
     assert( status = 200 expected_part = `"annotations":{"readOnlyHint":false,"destructiveHint":false}` ).
     server->destructive = abap_true.
     assert( status = 200 expected_part = `"annotations":{"readOnlyHint":false,"destructiveHint":true}` ).
+  ENDMETHOD.
+  METHOD log_level_for_edge.
+    modern( `tools/list` ).
+    assert( status = 200 expected_part = `"readOnlyHint":true}}]` ). " not set: nothing extra
+    server->log_edge = 'F'.
+    assert( status = 200 expected_part = `"_meta":{"io.github.abap-ai-bridge/log":"full"}}]` ).
+    server->log_edge = 'S'.
+    assert( status = 200 expected_part = `"_meta":{"io.github.abap-ai-bridge/log":"short"}}]` ).
+    server->log_edge = 'N'.
+    assert( status = 200 expected_part = `"_meta":{"io.github.abap-ai-bridge/log":"none"}}]` ).
   ENDMETHOD.
   METHOD call_ok.
     modern( rpc_method = `tools/call` params = `"name":"t","arguments":{"a":"ü"},` ).

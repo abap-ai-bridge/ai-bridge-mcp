@@ -23,6 +23,7 @@ INTERFACE zif_aib_mcp_server PUBLIC.
       output_schema TYPE string,
       read_only     TYPE abap_bool,
       destructive   TYPE abap_bool, " may delete or change existing data
+      log_edge      TYPE c LENGTH 1, " F full, S short, N none, initial: not set
     END OF ty_tool,
     tt_tool TYPE STANDARD TABLE OF ty_tool WITH DEFAULT KEY,
     BEGIN OF ty_result,
