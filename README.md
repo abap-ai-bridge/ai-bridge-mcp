@@ -8,21 +8,18 @@ MCP server inside the ABAP stack, without a server in between. The tools, their 
 | --- | --- |
 | `ZAIB_MCP_PROTOCOL` | protocol, knows neither HTTP classes nor tools |
 | `ZAIB_MCP_ADAPTER` | connects the protocol and the tool base |
-| `ZAIB_MCP_HTTP` | HTTP entry point `ZCL_AIB_HTTP` for ABAP Cloud |
 
-`PROTOCOL` and `ADAPTER` stay in ABAP 7.40 SP08 syntax as the foundation for a later legacy package.
+Both stay in ABAP 7.40 SP08 syntax, so that older releases can use them later. The HTTP entry point depends on the release: for S/4HANA 2023 and ABAP Cloud it is in [ai-bridge-fiori](https://github.com/abap-ai-bridge/ai-bridge-fiori#http-entry-point), one for older releases does not exist yet.
 
 HTTP calls with a Google ID token work, see [Sign in with Google](docs/oauth-google.md). Open: sign-in with OAuth from an MCP client. Until then use the server only for tests in a development system.
 
 ## Installation
 
-Use the [abapgit-installation-kit](https://github.com/brandeis-consulting/abapgit-installation-kit) from version 0.3 with `https://github.com/abap-ai-bridge/ai-bridge-mcp` as entry repository and a root package with language version *ABAP for Cloud Development*, for example `ZAIB`. The kit installs the tool base first. The objects have the same names as in [ai-bridge-pilot](https://github.com/abap-ai-bridge/ai-bridge-pilot). Uninstall the pilot first, its configuration and audit rows are lost with the tables.
+Use the [abapgit-installation-kit](https://github.com/brandeis-consulting/abapgit-installation-kit) from version 0.3 with [ai-bridge-fiori](https://github.com/abap-ai-bridge/ai-bridge-fiori#installation) as entry repository. It brings this repository, the tool base and the HTTP entry point with it. This repository alone has no HTTP entry point, so no client can call it.
 
-The HTTP service `ZAIB_MCP` is part of the repository. Its import into a new system is not tested yet. If it is missing after the installation, create it by hand: in ADT, package `ZAIB_MCP_HTTP`, HTTP service `ZAIB_MCP` with handler class `ZCL_AIB_HTTP`. On-premise also open the service in ADT and press **Publish Locally**. The service has no node in `SICF`. If calls end with `403 Service cannot be reached`, enable it in transaction `UCON_HTTP_SERVICES`.
+**Update from a version before this change:** package `ZAIB_MCP_HTTP` is in ai-bridge-fiori now. [Move it](https://github.com/abap-ai-bridge/ai-bridge-fiori#move-from-the-older-repositories) before the next pull, otherwise abapGit offers to delete the HTTP service.
 
 The address is `https://<host>:<port>/sap/bc/http/sap/zaib_mcp/<access point>`, for example `demo` for the order demo of [ai-bridge-demo](https://github.com/abap-ai-bridge/ai-bridge-demo). The demo is a separate repository, and the calls in `test/` need it.
-
-If ADT generated its own handler class while creating the service, enter `ZCL_AIB_HTTP` instead. The generated class is empty and answers every call with an empty body.
 
 The body of a first call is in `test/first-call.json`. Send it with `Content-Type: application/json` and `MCP-Protocol-Version: 2025-11-25`.
 
