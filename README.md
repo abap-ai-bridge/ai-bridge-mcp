@@ -44,6 +44,8 @@ claude mcp add abap-demo -- node <folder>/ai-bridge-mcp/test/stdio-bridge.mjs C
 
 [Your first own tool in under one hour](docs/first-tool.md) goes from a CDS view to a call from Claude Code. Several people can work through it in the same system, for example in a training.
 
+[A tool with its own code](docs/tool-with-own-code.md) is for tools that calculate, compare or change something. It shows how a row in `ZAIB_TOOL` leads to the code.
+
 ## Conventions
 
 - Tables, authorization objects and packages start with `ZAIB_`, CDS views with `ZI_AIB_`, `ZR_AIB_` or `ZC_AIB_`, classes with `ZCL_AIB_`, interfaces with `ZIF_AIB_`, exceptions with `ZCX_AIB_`.

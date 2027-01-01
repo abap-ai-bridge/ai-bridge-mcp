@@ -290,6 +290,10 @@ Only on S/4HANA there are views such as `I_SalesOrder` and authorization objects
 - **Amounts:** convert them in the view with `curr_to_decfloat_amount`, as `ZC_AIB_DemoOrder` does. Otherwise currencies without decimals are wrong by a factor of 100.
 - **Access point and toolset:** `zcl_aib_view_setup` creates missing ones and leaves existing ones as they are. The access point is the last part of the address, so a new one needs its own entry in the client.
 
+## When a view is not enough
+
+If a tool has to calculate, compare or change something, continue with [A tool with its own code](tool-with-own-code.md).
+
 ## Preparing the system
 
 Once for the system, by the trainer or by you if you work alone. Use a development or training system, never a productive one.
