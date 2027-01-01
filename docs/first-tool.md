@@ -298,7 +298,7 @@ If a tool has to calculate, compare or change something, continue with [A tool w
 
 Once for the system, by the trainer or by you if you work alone. Use a development or training system, never a productive one.
 
-1. Install ai-bridge-fiori, which brings ai-bridge-base and ai-bridge-mcp with it, see the [README](../README.md#installation), and [ai-bridge-demo](https://github.com/abap-ai-bridge/ai-bridge-demo). Then run `ZCL_AIB_DEMO_SETUP` once with F9. All participants read the same demo orders, nobody changes them.
+1. Install the bridge with the demos, see [ai-bridge-demo-install](https://github.com/abap-ai-bridge/ai-bridge-demo-install). Then run `ZCL_AIB_DEMO_SETUP` once with F9. All participants read the same demo orders, nobody changes them.
 2. Give every participant a number and a developer user who may work in ADT below `ZAIB`.
 3. In `SU01` create a test user `ZAIB_T##` per participant: user type *System*, a password of its own, no roles. The password ends up in a local file, so use it nowhere else. Set an end date for the validity.
 4. The participants need `PFCG` for step 3, including the assignment of the role to their test user. If they must not have that, create the roles beforehand. The values can name a tool that does not exist yet.

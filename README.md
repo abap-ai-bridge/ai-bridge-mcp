@@ -15,7 +15,7 @@ HTTP calls with a Google ID token work, see [Sign in with Google](docs/oauth-goo
 
 ## Installation
 
-Use the [abapgit-installation-kit](https://github.com/brandeis-consulting/abapgit-installation-kit) from version 0.3 with [ai-bridge-fiori](https://github.com/abap-ai-bridge/ai-bridge-fiori#installation) as entry repository. It brings this repository, the tool base and the HTTP entry point with it. This repository alone has no HTTP entry point, so no client can call it.
+Start with the installation repository for your system, for S/4HANA from 2023 on [ai-bridge-s4-install](https://github.com/abap-ai-bridge/ai-bridge-s4-install). It brings this repository, the tool base and the HTTP entry point with it. All of them: [overview](https://github.com/abap-ai-bridge/ai-bridge-base#repositories). This repository alone has no HTTP entry point, so no client can call it.
 
 **Update from a version before this change:** package `ZAIB_MCP_HTTP` is in ai-bridge-fiori now. [Move it](https://github.com/abap-ai-bridge/ai-bridge-fiori#move-from-the-older-repositories) before the next pull, otherwise abapGit offers to delete the HTTP service.
 
