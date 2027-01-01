@@ -122,8 +122,10 @@ function compare(a, b) {
 }
 
 function label(key) {
-  const text = labels[key]?.title || labels[key]?.description;
-  return typeof text === "string" && text.length <= 40 ? text : key;
+  const { title } = labels[key] || {};
+  if (typeof title === "string" && title) return title;
+  const words = key.replace(/_/g, " ").replace(/([a-z\d])([A-Z])/g, "$1 $2").trim();
+  return words ? words[0].toLocaleUpperCase(locale) + words.slice(1) : key;
 }
 
 function draw() {
@@ -152,6 +154,7 @@ function draw() {
     cell.setAttribute("aria-sort", active ? (sorted.down ? "descending" : "ascending") : "none");
     const button = document.createElement("button");
     button.textContent = label(key) + (active ? (sorted.down ? " \u25BC" : " \u25B2") : "");
+    if (typeof labels[key]?.description === "string") button.title = labels[key].description; // written for the model
     button.addEventListener("click", () => {
       sorted = { key, down: active && !sorted.down };
       draw();

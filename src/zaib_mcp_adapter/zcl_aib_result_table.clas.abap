@@ -161,8 +161,10 @@ CLASS zcl_aib_result_table IMPLEMENTATION.
     line( `return shown(a).localeCompare(shown(b), locale, { numeric: true });` ).
     line( `}` ).
     line( `function label(key) {` ).
-    line( `const text = labels[key]?.title || labels[key]?.description;` ).
-    line( `return typeof text === "string" && text.length <= 40 ? text : key;` ).
+    line( `const { title } = labels[key] || {};` ).
+    line( `if (typeof title === "string" && title) return title;` ).
+    line( `const words = key.replace(/_/g, " ").replace(/([a-z\d])([A-Z])/g, "$1 $2").trim();` ).
+    line( `return words ? words[0].toLocaleUpperCase(locale) + words.slice(1) : key;` ).
     line( `}` ).
     line( `function draw() {` ).
     line( `el("search").placeholder = t.search;` ).
@@ -193,6 +195,8 @@ CLASS zcl_aib_result_table IMPLEMENTATION.
     line( `cell.setAttribute("aria-sort", active ? (sorted.down ? "descending" : "ascending") : "none");` ).
     line( `const button = document.createElement("button");` ).
     line( `button.textContent = label(key) + (active ? (sorted.down ? " \u25BC" : " \u25B2") : "");` ).
+    part( `if (typeof labels[key]?.description === "string") button.title = labels[key].description; // written` ).
+    line( ` for the model` ).
     line( `button.addEventListener("click", () => {` ).
     line( `sorted = { key, down: active && !sorted.down };` ).
     line( `draw();` ).
