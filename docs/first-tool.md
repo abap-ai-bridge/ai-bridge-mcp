@@ -1,6 +1,6 @@
 # Your first own tool in under one hour
 
-You create a CDS view, protect it, register it as a tool and call it from Claude Code. The example adds up the open orders of a customer. It uses the demo orders of [ai-bridge-base](https://github.com/abap-ai-bridge/ai-bridge-base), so it runs in every installation.
+You create a CDS view, protect it, register it as a tool and call it from Claude Code. The example adds up the open orders of a customer. It uses the demo orders of [ai-bridge-demo](https://github.com/abap-ai-bridge/ai-bridge-demo), which you install once in the development or training system.
 
 **`##` is your number.** Several people can work through this guide in the same system at the same time. Everybody gets a two-digit number, for example `07`. Replace every `##` with it, in names, sources and addresses. If you work alone, take `00`. Placeholders in angle brackets such as `<SYSTEM_URL>` are different: they are the same for all participants, and you need them only in step 4.
 
@@ -278,7 +278,7 @@ In your setup class from step 2 add a second `out->write( ... )` with this view,
 
 ### S/4HANA: application data
 
-Only on S/4HANA there are views such as `I_SalesOrder` and authorization objects such as `V_VBAK_VKO`. `examples/sales-order` in ai-bridge-base is a template for such a tool. It has not run in an S/4HANA system yet, and on an ABAP trial it cannot be activated.
+Only on S/4HANA there are views such as `I_SalesOrder` and authorization objects such as `V_VBAK_VKO`. [`examples/sales-order`](https://github.com/abap-ai-bridge/ai-bridge-demo/tree/main/examples/sales-order) in ai-bridge-demo is a template for such a tool. It has not run in an S/4HANA system yet, and on an ABAP trial it cannot be activated.
 
 ### What to watch
 
@@ -298,7 +298,7 @@ If a tool has to calculate, compare or change something, continue with [A tool w
 
 Once for the system, by the trainer or by you if you work alone. Use a development or training system, never a productive one.
 
-1. Install ai-bridge-base and ai-bridge-mcp, see the [README](../README.md#installation), and run `ZCL_AIB_DEMO_SETUP` once with F9. All participants read the same demo orders, nobody changes them.
+1. Install ai-bridge-base and ai-bridge-mcp, see the [README](../README.md#installation), and [ai-bridge-demo](https://github.com/abap-ai-bridge/ai-bridge-demo). Then run `ZCL_AIB_DEMO_SETUP` once with F9. All participants read the same demo orders, nobody changes them.
 2. Give every participant a number and a developer user who may work in ADT below `ZAIB`.
 3. In `SU01` create a test user `ZAIB_T##` per participant: user type *System*, a password of its own, no roles. The password ends up in a local file, so use it nowhere else. Set an end date for the validity.
 4. The participants need `PFCG` for step 3, including the assignment of the role to their test user. If they must not have that, create the roles beforehand. The values can name a tool that does not exist yet.
