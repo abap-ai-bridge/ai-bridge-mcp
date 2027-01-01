@@ -1,5 +1,6 @@
 # Checks that every user only sees what the roles allow, for the VS Code extension "REST Client" (humao.rest-client).
 # User B may call the server but no tool. User C may read demo orders of sales organization 2000 only.
+# The demo orders come from the repository ai-bridge-demo.
 # test/user-admin.http in the repository ai-bridge-user-admin creates both users. Set their passwords in SU01.
 # Copy .env.example to .env in this folder and fill the entries of B and C. Git ignores .env.
 # The extension does not check the server certificate. Use it only for test systems.

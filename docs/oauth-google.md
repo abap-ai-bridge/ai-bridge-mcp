@@ -18,7 +18,7 @@ You let the ABAP system accept an ID token from Google. A call with such a token
 - `SAP_BASIS` 7.56 SP01 or higher, according to third-party sources. Transaction `SOIDC` must open.
 - Authorization for `STRUST`, `SOIDC`, `SMICM` and `SU01`. These settings affect the whole system or client. Talk to the others who use it first.
 - The system reaches `accounts.google.com` and `www.googleapis.com` over HTTPS.
-- A running demo tool and the test user `ZAIB_C`, see `test/authorizations.http`.
+- The running order demo of [ai-bridge-demo](https://github.com/abap-ai-bridge/ai-bridge-demo) and the test user `ZAIB_C`, see `test/authorizations.http`.
 - VS Code with the extension REST Client, and Node.js.
 
 The names of SAP fields and buttons below are translated from a German system. They can differ slightly in yours.
