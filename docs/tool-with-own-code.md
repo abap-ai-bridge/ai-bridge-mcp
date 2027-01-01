@@ -4,7 +4,7 @@ Most tools only read a CDS view and need no code, see [Your first own tool](firs
 
 Replace `##` with your two-digit number, as in the first guide. Package, role, toolset and access point `TRAIN_##` come from there too.
 
-The code is checked with abaplint, and the tool has run outside SAP against a table instead of the view. Nothing of this guide has run in an SAP system yet.
+The example has run on ABAP Platform 2023 with the result described below. The call with an own role in step 4 has not been tried there.
 
 ## The structure
 
@@ -165,6 +165,6 @@ If the tools of a toolset share something, for example an API object, pass it to
 | `DEFINE has no text for ...` | An input field has no text |
 | `DEFINE names ..., but this field does not exist.` | Typing error in the name of a field |
 | `SOURCE is set, but the class does not use it.` | The global class does not inherit from `ZCL_AIB_TOOLSET` |
-| `Class ... is missing or not a tool.` | `CLASS_NAME` is wrong, or the class is not active |
+| `Class ... is missing or not a tool.` | `CLASS_NAME` is wrong, the class is not active, or it lies in another software component than the tool base, for example in `$TMP` |
 | `Unknown tool` | The role does not contain the tool, or toolset or access point is not released |
 | `Internal error, reference ...` | The tool raised another exception. Look up the reference in `ZAIB_AUDIT`, field `MESSAGE` has the real text |
