@@ -28,9 +28,9 @@ function headersFor(message) {
   const headers = { authorization, "content-type": "application/json", accept: "application/json, text/event-stream" };
   if (version && message.method !== "initialize") headers["mcp-protocol-version"] = version;
   if (message.method) headers["mcp-method"] = message.method;
-  if (message.method === "tools/call") {
-    const tool = String(message.params?.name ?? "");
-    headers["mcp-name"] = /^[\x21-\x7e]+$/.test(tool) ? tool : `=?base64?${Buffer.from(tool).toString("base64")}?=`;
+  if (["tools/call", "resources/read", "prompts/get", "tasks/get", "tasks/update", "tasks/cancel"].includes(message.method)) {
+    const name = String(message.params?.name ?? message.params?.uri ?? message.params?.taskId ?? "");
+    headers["mcp-name"] = /^[\x21-\x7e]+$/.test(name) ? name : `=?base64?${Buffer.from(name).toString("base64")}?=`;
   }
   return headers;
 }

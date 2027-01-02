@@ -8,7 +8,7 @@ const src = resolve(dirname(fileURLToPath(import.meta.url)), "../../src");
 const allowed = {
   // The protocol knows neither tools nor authorizations, only the adapter knows both sides
   zaib_mcp_protocol: /^z(cl|cx)_aib_(json|utf8)$/,
-  zaib_mcp_adapter: /^z(if_aib_(invoker|tool|mcp_server)|c[lx]_aib_(json|utf8|tool))$/,
+  zaib_mcp_adapter: /^z(if_aib_(catalog|invoker|tool|tx|confirmer|mcp_server)|c[lx]_aib_(json|utf8|tool|skills|confirmer))$/,
 };
 let errors = 0;
 for (const [name, pattern] of Object.entries(allowed)) {

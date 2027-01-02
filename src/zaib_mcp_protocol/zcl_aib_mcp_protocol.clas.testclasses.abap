@@ -8,6 +8,9 @@ CLASS ltd_server DEFINITION FOR TESTING.
     DATA log_edge TYPE zif_aib_mcp_server=>ty_tool-log_edge.
     DATA client TYPE zif_aib_mcp_server=>ty_client.
     DATA answer TYPE zif_aib_mcp_server=>ty_answer.
+    DATA page_uri TYPE string.
+    DATA task TYPE zif_aib_mcp_server=>ty_task.
+    DATA task_kind TYPE c LENGTH 1.
 ENDCLASS.
 CLASS ltd_server IMPLEMENTATION.
   METHOD zif_aib_mcp_server~get_info.
@@ -18,7 +21,24 @@ CLASS ltd_server IMPLEMENTATION.
   ENDMETHOD.
   METHOD zif_aib_mcp_server~list_tools.
     result = VALUE #( ( name = `t` description = `d` input_schema = `{"type":"object"}`
-                        read_only = read_only destructive = destructive log_edge = log_edge ) ).
+                        read_only = read_only destructive = destructive log_edge = log_edge page_uri = page_uri ) ).
+  ENDMETHOD.
+  METHOD zif_aib_mcp_server~list_skills.
+    result = VALUE #( ( name = `check-orders` description = `Find "late" orders` uri = `skill://check-orders/SKILL.md`
+                        text = `# Steps` size = 7 digest = `ab12` ) ).
+  ENDMETHOD.
+  METHOD zif_aib_mcp_server~read_resource.
+    result = SWITCH #( uri
+      WHEN `skill://check-orders/SKILL.md` THEN VALUE #( mime_type = `text/markdown` text = `# Steps` )
+      WHEN `ui://t` THEN VALUE #( mime_type = `text/html;profile=mcp-app` text = `<p>` ) ).
+  ENDMETHOD.
+  METHOD zif_aib_mcp_server~get_task.
+    IF id = task-id.
+      result = VALUE #( kind = task_kind json = `{"n":1}` text = `broken` task = task ).
+    ENDIF.
+  ENDMETHOD.
+  METHOD zif_aib_mcp_server~cancel_task.
+    result = boolc( id = task-id ).
   ENDMETHOD.
   METHOD zif_aib_mcp_server~call_tool.
     args = args_json.
@@ -27,6 +47,8 @@ CLASS ltd_server IMPLEMENTATION.
     result = SWITCH #( name
       WHEN `t` THEN VALUE #( kind = zif_aib_mcp_server=>result_kind-ok json = `{"n":1}` )
       WHEN `q` THEN VALUE #( kind = zif_aib_mcp_server=>result_kind-question text = `Delete "4711"?` question_id = `Q1` )
+      WHEN `l` THEN VALUE #( kind = zif_aib_mcp_server=>result_kind-task task = task )
+      WHEN `a` THEN VALUE #( kind = zif_aib_mcp_server=>result_kind-approval text = `Delete "4711"?` question_id = `Q1` )
       WHEN `e` THEN VALUE #( kind = zif_aib_mcp_server=>result_kind-error text = `broken` )
       ELSE VALUE #( kind = zif_aib_mcp_server=>result_kind-unknown ) ).
   ENDMETHOD.
@@ -50,11 +72,22 @@ CLASS ltcl_protocol DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FI
     METHODS list_is_private FOR TESTING.
     METHODS annotations FOR TESTING.
     METHODS log_level_for_edge FOR TESTING.
+    METHODS page_of_tool FOR TESTING.
+    METHODS skills FOR TESTING.
+    METHODS unknown_skill FOR TESTING.
+    METHODS resources FOR TESTING.
+    METHODS prompts_for_old_clients FOR TESTING.
     METHODS call_ok FOR TESTING.
     METHODS call_tool_error FOR TESTING.
     METHODS question FOR TESTING.
     METHODS answer FOR TESTING.
     METHODS who_can_ask FOR TESTING.
+    METHODS approval_by_link FOR TESTING.
+    METHODS approval_as_text FOR TESTING.
+    METHODS who_can_wait FOR TESTING.
+    METHODS task FOR TESTING.
+    METHODS task_methods FOR TESTING.
+    METHODS poll RETURNING VALUE(result) TYPE string.
     METHODS call_unknown FOR TESTING.
     METHODS call_bad_arguments FOR TESTING.
     METHODS header_missing FOR TESTING.
@@ -97,6 +130,77 @@ CLASS ltcl_protocol IMPLEMENTATION.
       cl_abap_unit_assert=>fail( |{ expected_part } missing in { response-body }| ).
     ENDIF.
   ENDMETHOD.
+  METHOD approval_by_link.
+    request-mcp_name = `a`.
+    request-path = `/sap/zaib_mcp/demo`.
+    modern( rpc_method = `tools/call` params = `"name":"a",` capabilities = `{"elicitation":{"url":{}}}` ).
+    assert( status = 200 expected_part = `"resultType":"input_required","inputRequests":{"confirm":`
+         && `{"method":"elicitation/create","params":{"mode":"url",`
+         && `"message":"Delete \"4711\"?","url":"https://sap.example:443/sap/zaib_mcp/demo/approve/Q1"}}},`
+         && `"requestState":"Q1"` ).
+    " The page was opened, but not answered yet
+    modern( rpc_method = `tools/call` capabilities = `{"elicitation":{"url":{}}}`
+            params = `"name":"a","requestState":"Q1","inputResponses":{"confirm":{"action":"accept"}},` ).
+    assert( status = 200 expected_part = `Nothing was changed yet` ).
+    cl_abap_unit_assert=>assert_equals( act = server->answer-action exp = `accept` ).
+  ENDMETHOD.
+  METHOD approval_as_text.
+    request-mcp_name = `a`.
+    request-path = `/sap/zaib_mcp/demo`.
+    modern( rpc_method = `tools/call` params = `"name":"a",` capabilities = `{"elicitation":{}}` ).
+    assert( status = 200 expected_part = `link: https://sap.example:443/sap/zaib_mcp/demo/approve/Q1 When` ).
+    assert( status = 200 expected_part = `"isError":true` ).
+    CLEAR request-path.
+    assert( status = 200 expected_part = `does not offer the page` ).
+  ENDMETHOD.
+  METHOD who_can_wait.
+    request-mcp_name = `t`.
+    modern( rpc_method = `tools/call` params = `"name":"t",` ).
+    send( ).
+    cl_abap_unit_assert=>assert_false( server->client-can_wait ).
+    modern( rpc_method = `tools/call` params = `"name":"t",`
+            capabilities = `{"extensions":{"io.modelcontextprotocol/tasks":{}}}` ).
+    send( ).
+    cl_abap_unit_assert=>assert_true( server->client-can_wait ).
+  ENDMETHOD.
+  METHOD poll.
+    request-mcp_name = `T1`.
+    modern( rpc_method = `tasks/get` params = `"taskId":"T1",` ).
+    result = send( )-body.
+  ENDMETHOD.
+  METHOD task.
+    server->task = VALUE #( id = `T1` created_at = 20270102080910 changed_at = 20270102080911 ttl_seconds = 60 ).
+    DATA(members) = `"taskId":"T1","status":"working","createdAt":"2027-01-02T08:09:10Z",`
+                 && `"lastUpdatedAt":"2027-01-02T08:09:11Z","ttlMs":60000,"pollIntervalMs":5000,"_meta"`.
+    request-mcp_name = `l`.
+    modern( rpc_method = `tools/call` params = `"name":"l",` ).
+    assert( status = 200 expected_part = `"result":{"resultType":"task",` && members ).
+    cl_abap_unit_assert=>assert_char_cp( act = poll( ) exp = `*"resultType":"complete",` && members && `*` ).
+    server->task-is_finished = abap_true.
+    server->task_kind = zif_aib_mcp_server=>result_kind-ok.
+    cl_abap_unit_assert=>assert_char_cp( act = poll( ) exp = `*"status":"completed"*"result":{"content":[*"isError":false}*` ).
+    server->task_kind = zif_aib_mcp_server=>result_kind-error.
+    cl_abap_unit_assert=>assert_char_cp( act = poll( ) exp = `*"status":"completed"*"text":"broken"}],"isError":true}*` ).
+    server->task_kind = zif_aib_mcp_server=>result_kind-unknown.
+    cl_abap_unit_assert=>assert_char_cp( act = poll( ) exp = `*not available any more*"isError":true}*` ).
+    server->task-is_finished = abap_false.
+    server->task-is_cancelled = abap_true.
+    cl_abap_unit_assert=>assert_char_cp( act = poll( ) exp = `*"status":"cancelled"*` ).
+  ENDMETHOD.
+  METHOD task_methods.
+    server->task-id = `T1`.
+    LOOP AT VALUE string_table( ( `tasks/cancel` ) ( `tasks/update` ) ) INTO DATA(rpc_method).
+      request-mcp_name = `T1`.
+      modern( rpc_method = rpc_method params = `"taskId":"T1",` ).
+      assert( status = 200 expected_part = `"result":{"resultType":"complete","_meta"` ).
+      modern( rpc_method = rpc_method params = `"taskId":"T2",` ).
+      assert( status = 400 expected_part = `Mcp-Name` ).
+      request-mcp_name = `T2`.
+      assert( status = 200 expected_part = `Unknown task` ).
+    ENDLOOP.
+    modern( rpc_method = `tasks/get` params = `"taskId":"T2",` ).
+    assert( status = 200 expected_part = `Unknown task` ).
+  ENDMETHOD.
   METHOD discover.
     modern( `server/discover` ).
     assert( status = 200 expected_part = `"id":7,"result":{"resultType":"complete","supportedVersions":["2026-07-28"` ).
@@ -132,6 +236,62 @@ CLASS ltcl_protocol IMPLEMENTATION.
     assert( status = 200 expected_part = `"_meta":{"io.github.abap-ai-bridge/log":"short"}}]` ).
     server->log_edge = 'N'.
     assert( status = 200 expected_part = `"_meta":{"io.github.abap-ai-bridge/log":"none"}}]` ).
+  ENDMETHOD.
+  METHOD page_of_tool.
+    server->page_uri = `ui://t`.
+    modern( `tools/list` ).
+    assert( status = 200 expected_part = `"readOnlyHint":true}}]` ). " the client cannot show pages
+    modern( rpc_method = `tools/list`
+            capabilities = `{"extensions":{"io.modelcontextprotocol/ui":{"mimeTypes":["text/html;profile=mcp-app"]}}}` ).
+    assert( status = 200 expected_part = `"_meta":{"ui":{"resourceUri":"ui://t"}}}]` ).
+    server->log_edge = 'F'.
+    assert( status = 200
+            expected_part = `"_meta":{"io.github.abap-ai-bridge/log":"full","ui":{"resourceUri":"ui://t"}}}]` ).
+  ENDMETHOD.
+  METHOD skills.
+    DATA(entry) = `{"uri":"skill://check-orders/SKILL.md","frontmatter":{"name":"check-orders",`
+               && `"description":"Find \"late\" orders"},"resources":[{"uri":"skill://check-orders/SKILL.md",`
+               && `"digest":"sha256:ab12","size":7}]}`.
+    modern( `server/discover` ).
+    assert( status = 200 expected_part = `"resources":{},"extensions":{"io.modelcontextprotocol/skills":{},` ).
+    modern( `skills/list` ).
+    assert( status = 200 expected_part = `"resultType":"complete","skills":[` && entry
+                                      && `],"ttlMs":60000,"cacheScope":"private"` ).
+    modern( rpc_method = `skills/get` params = `"uri":"skill://check-orders/SKILL.md",` ).
+    assert( status = 200 expected_part = `"skill":` && entry && `,"ttlMs":60000,"cacheScope":"private"` ).
+  ENDMETHOD.
+  METHOD unknown_skill.
+    modern( rpc_method = `skills/get` params = `"uri":"skill://other/SKILL.md",` ).
+    assert( status = 200 expected_part = `"error":{"code":-32602` ).
+    modern( `skills/get` ).
+    assert( status = 200 expected_part = `"error":{"code":-32602` ).
+  ENDMETHOD.
+  METHOD resources.
+    modern( `resources/list` ).
+    assert( status = 200 expected_part = `"resources":[],"ttlMs":` ).
+    modern( rpc_method = `resources/read` params = `"uri":"skill://check-orders/SKILL.md",` ).
+    assert( status = 400 expected_part = `-32020` ). " the header is missing
+    request-mcp_name = `skill://check-orders/SKILL.md`.
+    assert( status = 200 expected_part = `"contents":[{"uri":"skill://check-orders/SKILL.md","mimeType":"text/markdown",`
+                                      && `"text":"# Steps"}],"ttlMs":` ).
+    modern( rpc_method = `resources/read` params = `"uri":"ui://t",` ).
+    request-mcp_name = `ui://t`.
+    assert( status = 200 expected_part = `"text":"<p>","_meta":{"ui":{"prefersBorder":true}}}]` ).
+    modern( rpc_method = `resources/read` params = `"uri":"ui://other",` ).
+    request-mcp_name = `ui://other`.
+    assert( status = 200 expected_part = `"error":{"code":-32602` ).
+  ENDMETHOD.
+  METHOD prompts_for_old_clients.
+    modern( `prompts/list` ).
+    assert( status = 404 expected_part = `-32601` ). " they get skills
+    request-version = `2025-11-25`.
+    body( `{"jsonrpc":"2.0","id":1,"method":"prompts/list"}` ).
+    assert( status = 200
+            expected_part = `"result":{"prompts":[{"name":"check-orders","description":"Find \"late\" orders"}]}` ).
+    body( `{"jsonrpc":"2.0","id":1,"method":"prompts/get","params":{"name":"check-orders"}}` ).
+    assert( status = 200 expected_part = `"messages":[{"role":"user","content":{"type":"text","text":"# Steps"}}]}` ).
+    body( `{"jsonrpc":"2.0","id":1,"method":"prompts/get","params":{"name":1}}` ).
+    assert( status = 200 expected_part = `"error":{"code":-32602` ).
   ENDMETHOD.
   METHOD call_ok.
     modern( rpc_method = `tools/call` params = `"name":"t","arguments":{"a":"ü"},` ).
@@ -265,6 +425,7 @@ CLASS ltcl_protocol IMPLEMENTATION.
   METHOD legacy_client.
     body( `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}` ).
     assert( status = 200 expected_part = `"protocolVersion":"2025-06-18"` ).
+    assert( status = 200 expected_part = `"capabilities":{"tools":{},"prompts":{},"resources":{}}` ).
     request-version = `2025-06-18`.
     body( `{"jsonrpc":"2.0","id":2,"method":"tools/list"}` ).
     assert( status = 200 expected_part = `"result":{"tools":[{"name":"t"` ).

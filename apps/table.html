@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Result</title>
+<style>
+:root { color-scheme: light dark;
+  --bg: var(--color-background-primary, light-dark(#fff, #1d2228));
+  --head: var(--color-background-secondary, light-dark(#f4f6f8, #28303a));
+  --text: var(--color-text-primary, light-dark(#1c2228, #eef1f4));
+  --soft: var(--color-text-secondary, light-dark(#5a6570, #a9b4be));
+  --line: var(--color-border-primary, light-dark(#d9dfe5, #3a444f)); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 12px; background: var(--bg); color: var(--text);
+  font: 14px/1.4 var(--font-sans, system-ui, sans-serif); }
+.bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+input { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
+  padding: 6px 10px; flex: 1 1 180px; max-width: 320px; }
+.soft { color: var(--soft); }
+.box { overflow: auto; max-height: 420px; border: 1px solid var(--line); border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+td { white-space: pre-wrap; overflow-wrap: break-word; max-width: 360px; }
+thead th { position: sticky; top: 0; background: var(--head); padding: 0; white-space: nowrap; }
+thead button { all: unset; display: block; width: 100%; box-sizing: border-box; padding: 6px 10px; cursor: pointer; font-weight: 600; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--color-ring-primary, #0064d9); outline-offset: -2px; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+thead .num button { text-align: right; }
+tr:last-child td { border-bottom: 0; }
+[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div class="bar" id="bar" hidden><input id="search" type="search"><span class="soft" id="count" role="status"></span></div>
+<div class="soft" id="note" role="status"></div>
+<div class="box" id="box" tabindex="0" hidden></div>
+<script>
+"use strict";
+const el = (id) => document.getElementById(id);
+const words = {
+  en: { search: "Search", wait: "Loading the result", none: "No hits", of: "of", rows: "rows", yes: "yes", no: "no",
+    more: "There are more hits. Ask with narrower filters to see them.", cancelled: "Cancelled" },
+  de: { search: "Suchen", wait: "Ergebnis wird geladen", none: "Keine Treffer", of: "von", rows: "Zeilen", yes: "ja", no: "nein",
+    more: "Es gibt weitere Treffer. Frage mit engeren Filtern danach.", cancelled: "Abgebrochen" },
+};
+let t = words.en;
+let locale = "en";
+let labels = {};
+let rows = [];
+let columns = [];
+let sorted = { key: "", down: false };
+let message = () => t.wait;
+let result;
+
+// Messages to and from the chat program: JSON-RPC over postMessage, version 2026-01-26 of MCP Apps
+const send = (data) => window.parent.postMessage({ jsonrpc: "2.0", ...data }, "*");
+window.addEventListener("message", (event) => {
+  const data = event.data;
+  if (event.source !== window.parent || !data || data.jsonrpc !== "2.0") return;
+  if (data.id === 1 && data.result) {
+    applyContext(data.result.hostContext || {});
+    send({ method: "ui/notifications/initialized" });
+    new ResizeObserver(reportSize).observe(document.body);
+    return;
+  }
+  const params = data.params || {};
+  if (data.method === "ui/notifications/tool-result") { result = params; showResult(); }
+  else if (data.method === "ui/notifications/tool-cancelled") { message = () => t.cancelled; draw(); }
+  else if (data.method === "ui/notifications/host-context-changed") applyContext(params);
+  else if (data.method === "ping" || data.method === "ui/resource-teardown") send({ id: data.id, result: {} });
+  else if (data.method && data.id !== undefined) send({ id: data.id, error: { code: -32601, message: "Method not found" } });
+});
+
+function reportSize() {
+  send({ method: "ui/notifications/size-changed",
+    params: { width: document.documentElement.scrollWidth, height: Math.ceil(document.body.getBoundingClientRect().height) } });
+}
+
+function applyContext(context) {
+  if (context.theme === "dark" || context.theme === "light") document.documentElement.style.colorScheme = context.theme;
+  for (const [name, value] of Object.entries(context.styles?.variables || {})) {
+    if (/^--[a-z0-9-]+$/.test(name) && typeof value === "string") document.documentElement.style.setProperty(name, value);
+  }
+  if (typeof context.locale === "string") {
+    try { locale = Intl.getCanonicalLocales(context.locale)[0]; } catch { locale = "en"; }
+    t = locale.startsWith("de") ? words.de : words.en;
+    document.documentElement.lang = t === words.de ? "de" : "en";
+  }
+  const schema = context.toolInfo?.tool?.outputSchema;
+  if (schema) labels = schema.properties?.rows?.items?.properties || schema.properties || {};
+  draw();
+}
+
+const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+
+function showResult() {
+  let data = result.structuredContent;
+  const text = (result.content || []).filter((part) => part.type === "text").map((part) => part.text).join("\n");
+  if (!isObject(data) && !result.isError) { try { data = JSON.parse(text); } catch { data = undefined; } }
+  rows = [];
+  columns = [];
+  el("search").value = "";
+  if (result.isError || !isObject(data)) { message = () => text; return draw(); }
+  // The list of a tool on a view is "rows". Tools with their own code may call it differently
+  const list = Array.isArray(data.rows) ? data.rows : Object.values(data).find((value) => Array.isArray(value) && value.some(isObject));
+  rows = (list || [data]).filter(isObject);
+  columns = [...new Set(rows.flatMap(Object.keys))];
+  message = () => rows.length === 0 ? t.none : data.truncated === true ? t.more : "";
+  draw();
+}
+
+function shown(value) {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "boolean") return value ? t.yes : t.no;
+  if (typeof value === "number") return value.toLocaleString(locale, { maximumFractionDigits: 20 });
+  return typeof value === "object" ? JSON.stringify(value) : String(value);
+}
+
+function compare(a, b) {
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  return shown(a).localeCompare(shown(b), locale, { numeric: true });
+}
+
+function label(key) {
+  const { title } = labels[key] || {};
+  if (typeof title === "string" && title) return title;
+  const words = key.replace(/_/g, " ").replace(/([a-z\d])([A-Z])/g, "$1 $2").trim();
+  return words ? words[0].toLocaleUpperCase(locale) + words.slice(1) : key;
+}
+
+function draw() {
+  el("search").placeholder = t.search;
+  el("search").setAttribute("aria-label", t.search);
+  const note = message();
+  el("note").textContent = note;
+  el("note").hidden = !note;
+  el("bar").hidden = rows.length < 2;
+  el("box").hidden = rows.length === 0;
+  el("box").replaceChildren();
+  if (rows.length === 0) return;
+  const search = el("search").value.trim().toLocaleLowerCase(locale);
+  const visible = rows.filter((row) => !search || columns.some((key) => shown(row[key]).toLocaleLowerCase(locale).includes(search)));
+  if (sorted.key) visible.sort((a, b) => compare(a[sorted.key], b[sorted.key]) * (sorted.down ? -1 : 1));
+  el("count").textContent = visible.length === rows.length ? `${rows.length} ${t.rows}`
+    : `${visible.length} ${t.of} ${rows.length} ${t.rows}`;
+  const numeric = new Set(columns.filter((key) => rows.every((row) => row[key] == null || typeof row[key] === "number")));
+  const table = document.createElement("table");
+  const head = table.createTHead().insertRow();
+  for (const key of columns) {
+    const cell = document.createElement("th");
+    cell.scope = "col";
+    cell.className = numeric.has(key) ? "num" : "";
+    const active = sorted.key === key;
+    cell.setAttribute("aria-sort", active ? (sorted.down ? "descending" : "ascending") : "none");
+    const button = document.createElement("button");
+    button.textContent = label(key) + (active ? (sorted.down ? " \u25BC" : " \u25B2") : "");
+    if (typeof labels[key]?.description === "string") button.title = labels[key].description; // written for the model
+    button.addEventListener("click", () => {
+      sorted = { key, down: active && !sorted.down };
+      draw();
+      el("box").querySelectorAll("thead button")[columns.indexOf(key)].focus();
+    });
+    cell.append(button);
+    head.append(cell);
+  }
+  const body = table.createTBody();
+  for (const row of visible) {
+    const line = body.insertRow();
+    for (const key of columns) {
+      const cell = line.insertCell();
+      cell.className = numeric.has(key) ? "num" : "";
+      cell.textContent = shown(row[key]); // never as HTML: the data may contain anything
+    }
+  }
+  el("box").append(table);
+}
+
+el("search").addEventListener("input", draw);
+draw();
+send({ id: 1, method: "ui/initialize", params: { protocolVersion: "2026-01-26",
+  appInfo: { name: "abap-ai-bridge-table", version: "1.0.0" }, appCapabilities: { availableDisplayModes: ["inline"] } } });
+</script>
+</body>
+</html>

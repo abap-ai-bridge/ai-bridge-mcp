@@ -11,9 +11,17 @@ MCP server inside the ABAP stack, without a server in between. The tools, their 
 
 **Questions to the person:** before a writing tool runs, the server can ask the person in front of the client, in MCP this is elicitation in form mode. It works with clients that use version 2026-07-28 and announce `elicitation`. The server stays stateless towards the client: the client repeats the call with the answer, and SAP remembers the open question for ten minutes. Which tools ask is a setting of the [tool base](https://github.com/abap-ai-bridge/ai-bridge-base#confirmation-before-a-change). Not tested with a real client yet.
 
+**Long calls:** a tool can run [in the background](https://github.com/abap-ai-bridge/ai-bridge-base#long-calls-in-the-background) for clients that announce the extension `io.modelcontextprotocol/tasks`. They get a number and ask with `tasks/get` until the result is there. `tasks/cancel` stops a call only before it begins. Not tested with a real client yet.
+
+**Approval in SAP:** for tools that demand it, the client gets a link to a page of the SAP system, `.../zaib_mcp/<access point>/approve/<number>`, where the person agrees or declines. Clients that announce `elicitation` in URL mode open it, all others show the link in the chat. The link is made from the header `Host`, so that the person gets the address that the client uses. Not tested with a real client yet.
+
 Both stay in ABAP 7.40 SP08 syntax, so that older releases can use them later. The HTTP entry point depends on the release: for S/4HANA 2023 and ABAP Cloud it is in [ai-bridge-fiori](https://github.com/abap-ai-bridge/ai-bridge-fiori#http-entry-point), one for older releases from 7.50 on is in [ai-bridge-legacy](https://github.com/abap-ai-bridge/ai-bridge-legacy#http-entry-point) and has never run on such a system yet.
 
 HTTP calls with a Google ID token work, see [Sign in with Google](docs/oauth-google.md). For Microsoft Entra ID there is an [untested guide](docs/oauth-entra.md). Open: sign-in with OAuth from an MCP client. Until then use the server only for tests in a development system.
+
+**Skills:** instructions for the model that belong to a [toolset](https://github.com/abap-ai-bridge/ai-bridge-base#skills). Clients with version 2026-07-28 get them through the extension `io.modelcontextprotocol/skills`. Older clients get them as prompts that the person chooses. Not tested with a real client yet.
+
+**Results as a table in the chat:** for tools with this [setting](https://github.com/abap-ai-bridge/ai-bridge-base#results-as-a-table-in-the-chat) the server names a page that shows the result as a table to sort and search, with the extension MCP Apps. Clients without it, such as Claude Code, show the answer of the model as before. The page comes from `apps/table.html`, loads nothing from elsewhere and shows all data as plain text. Tested in a browser with a simulated client, not in a real one yet.
 
 ## Installation
 
@@ -57,6 +65,7 @@ Needs Node.js 24, no SAP system:
 ```
 npm ci
 npm run lint   # package dependencies, ABAP Cloud, then the shared packages against 7.40 SP08
+npm run apps   # is the class with the page for results up to date? After a change: node apps/to-abap.mjs
 npm run unit   # ABAP Unit tests, transpiled to JavaScript, with SQLite, and the test of run-http.mjs
 ```
 
